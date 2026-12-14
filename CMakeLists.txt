@@ -22,7 +22,7 @@ set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 # Windows builds are self-contained: rapport and its Win32 backend linked
 # in, and with MSVC the static C runtime, so tortilla.exe needs no DLLs of
 # ours (tortilla-shell.dll is separate only because Explorer loads it).
-if(WIN32 AND NOT DEFINED RAPPORT_STATIC)
+if((WIN32 OR APPLE) AND NOT DEFINED RAPPORT_STATIC)
     set(RAPPORT_STATIC ON CACHE BOOL "Link rapport and its backends into tortilla")
 endif()
 if(MSVC)
@@ -39,7 +39,18 @@ if(UNIX AND NOT APPLE)
         "Where Tortilla's own rapport installs, under the prefix")
 endif()
 
+if(APPLE)
+    enable_language(OBJCXX)
+    find_package(Qt6 REQUIRED COMPONENTS Widgets)
+    set(RAPPORT_BACKEND_GTK3 OFF)
+    set(RAPPORT_BACKEND_GTK4 OFF)
+    # Rapport's Vulkan implementation uses Linux device APIs.
+    set(RAPPORT_VULKAN_INCLUDE "")
+endif()
 add_subdirectory(rapport)
+if(APPLE)
+    include(cmake/macos.cmake)
+endif()
 
 # Package: tortilla-core (the app; links no toolkit).
 # The user-facing packages tortilla-gtk3 / tortilla-qt / ... depend on this and
@@ -251,7 +262,7 @@ target_sources(tortilla-shell_provider PRIVATE src/util/settings_recovery.cpp sr
 if(WIN32)
     target_link_libraries(tortilla-shell_provider PRIVATE advapi32)
 endif()
-if(UNIX AND NOT APPLE)
+if(UNIX)
     include(GNUInstallDirs)
     target_compile_definitions(tortilla-shell_provider PRIVATE
         TORTILLA_INSTALL_BINDIR="${CMAKE_INSTALL_FULL_BINDIR}")
