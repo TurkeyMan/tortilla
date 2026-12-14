@@ -180,8 +180,7 @@ open build/bin/Tortilla.app
 
 Run `build/bin/tortilla log /path/to/repo` to open a specific repository.
 The app is signed locally and uses Homebrew's Qt and libgit2 at runtime.
-You can copy it to `~/Applications` on the build machine. CMake applies the
-Rapport changes in the build directory and leaves the submodule untouched.
+You can copy it to `~/Applications` on the build machine.
 
 #### Finder integration
 
