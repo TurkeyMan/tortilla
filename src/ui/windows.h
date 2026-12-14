@@ -16,6 +16,9 @@ namespace tortilla::windows
 // Before the first keep(): the ui to quit when none are left.
 void init(rap::ui&);
 
+// Release any remaining windows while their toolkit is still alive.
+void shutdown();
+
 // Keeps `owner` alive until release(id).
 size_t hold(std::shared_ptr<void> owner);
 // Lets go of a window (after the callback that closed it returns); the

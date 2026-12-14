@@ -426,6 +426,13 @@ int main(int argc, char** argv)
     opts.look.alert_dialogs = true;
     opts.look.boxed_lists = true;
     auto ui = rap::ui::load(argc, argv, opts);
+    // Quit from the macOS app menu or a snapshot can end the event loop
+    // without closing each window. Stop the host first, then drop windows
+    // before the UI and the static window registries are destroyed.
+    struct window_cleanup
+    {
+        ~window_cleanup() { tortilla::windows::shutdown(); }
+    } cleanup;
     // The endpoint claimed above: from here on held after the ui, so it's
     // gone (its thread stopped, posting nothing more) before the ui is.
     // Until serve_logs() below, requests wait; ending before then (a
