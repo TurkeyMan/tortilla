@@ -108,6 +108,21 @@ void diff_view::set(diff_model model, std::string dir, std::string old_path)
     lifetime_ = std::make_shared<bool>(true);
     loading_ = false;
     error_.clear();
+    previews_.clear();
+    auto upload = [&](const rap::sys::decoded_image& d) -> std::unique_ptr<rap::image>
+    {
+        if (!d.width) return {};
+        return ui_.create_image(d.width, d.height, d.format, d.pixels.data(), size_t(d.width) * 4);
+    };
+    for (const auto& pair : model.images)
+    {
+        auto before = upload(pair.before), after = upload(pair.after);
+        if ((pair.before.width && !before) || (pair.after.width && !after)) continue;
+        int h = std::max(pair.before.height, pair.after.height);
+        size_t lines = std::clamp((h + 20) / 21, 4, 12) + 2;
+        previews_.emplace(pair.file, preview{std::move(before), std::move(after), lines});
+    }
+    model.images.clear();
     model_ = std::move(model);
     dir_ = std::move(dir);
     old_path_ = std::move(old_path);
@@ -178,6 +193,13 @@ void diff_view::build()
         auto& f = model_.files[i];
         files_.push_back(rows_.size());
         rows_.push_back({kind::file, i, 0, f.name});
+        if (auto it = previews_.find(i); it != previews_.end())
+        {
+            // Reserve whole rows so scrolling, folding and pinned headers use
+            // the same layout as a text diff.
+            rows_.insert(rows_.end(), it->second.lines, row{kind::image, i, 0, {}});
+            continue;
+        }
         for (auto& l : f.metadata) line(kind::message, i, 0, l);
         for (size_t j = 0; j < f.gaps.size(); ++j)
         {
@@ -461,6 +483,42 @@ float diff_view::text_left(const row& r) const
                                                            : 26;
 }
 
+void diff_view::paint_preview(rap::painter& p, const preview& pair, float y) const
+{
+    const bool both = pair.before && pair.after;
+    const float width = both ? size_.w / 2 : size_.w;
+    const float height = pair.lines * height_;
+    if (width <= 24) return;
+    using role = rap::theme_color;
+    if (both) p.rect({width, y, 1, height}, 0, role::divider, {});
+    auto side = [&](const rap::image& img, float left, const std::string& label)
+    {
+        float w = img.width(), h = img.height();
+        float scale = std::min({(width - 24) / w, (height - height_ - 16) / h,
+                                std::clamp(80.f / std::max(w, h), 1.f, 4.f)});
+        int dw = std::max(1, int(std::round(w * scale)));
+        int dh = std::max(1, int(std::round(h * scale)));
+        float x = std::round(left + (width - dw) / 2);
+        float top = std::round(y + height_ + (height - height_ - dh) / 2);
+        auto title =
+            label + "  " + std::to_string(img.width()) + " × " + std::to_string(img.height());
+        rap::text_style style{.fg = role::neutral};
+        auto size = p.measure(title, style);
+        p.push_clip({left, y, width, height});
+        p.text({left + (width - size.w) / 2, y + (height_ - size.h) / 2 + 3}, title, style);
+        rap::rect_f dst{x, top, float(dw), float(dh)};
+        p.rect(dst, 0, role::alternate_base, {});
+        for (int j = 0; j < dh; j += 10)
+            for (int i = j % 20; i < dw; i += 20)
+                p.rect({x + i, top + j, float(std::min(10, dw - i)), float(std::min(10, dh - j))},
+                       0, role::divider, {});
+        p.image(img, {0, 0, w, h}, dst, scale > 1 ? rap::filter::nearest : rap::filter::linear);
+        p.pop_clip();
+    };
+    if (pair.before) side(*pair.before, 0, both ? _("Before") : _("Deleted"));
+    if (pair.after) side(*pair.after, both ? width : 0, both ? _("After") : _("Added"));
+}
+
 void diff_view::paint(rap::painter& p, rap::size_f sz)
 {
     using role = rap::theme_color;
@@ -490,10 +548,20 @@ void diff_view::paint(rap::painter& p, rap::size_f sz)
     p.rect({0, 0, sz.w, sz.h}, 0, role::base, {});
     if (visible_.empty()) return;
     auto [start, end] = std::minmax(anchor_, caret_);
+    size_t drawn_image = files_.size();
     auto draw = [&](size_t n, float y)
     {
         auto [index, from] = visible_[n];
         const auto& r = rows_[index];
+        if (r.type == kind::image)
+        {
+            if (drawn_image != r.file)
+            {
+                drawn_image = r.file;
+                paint_preview(p, previews_.at(r.file), y - (index - files_[r.file] - 1) * height_);
+            }
+            return;
+        }
         auto part = fragment(n);
         auto block = [&](float x, size_t a, size_t b, rap::paint c)
         {
@@ -714,6 +782,11 @@ bool diff_view::pointer(const rap::pointer_event& e)
     auto n = hit(y);
     auto [index, from] = visible_[n];
     auto& r = rows_[index];
+    if (r.type == kind::image && drag_ == drag::none)
+    {
+        canvas->set_cursor(rap::cursor::default_);
+        return true;
+    }
     bool button = r.type == kind::file || r.type == kind::hunk || r.type == kind::gap;
     if (e.type == type::move && drag_ == drag::none)
     {
@@ -782,7 +855,7 @@ std::string diff_view::selection() const
     {
         if (from_byte) continue;
         if (i > b.row) break;
-        if (i < a.row || rows_[i].type == kind::gap) continue;
+        if (i < a.row || rows_[i].type == kind::gap || rows_[i].type == kind::image) continue;
         if (!first) out += '\n';
         first = false;
         auto from = i == a.row ? a.byte : 0;

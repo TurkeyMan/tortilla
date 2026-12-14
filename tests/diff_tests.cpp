@@ -218,10 +218,25 @@ void run_diff_tests(rap::ui& ui, const std::string& scratch)
         check(unstaged.images.size() == 1 && unstaged.images[0].before.width == small.size &&
                   unstaged.images[0].after.width == large.size,
               "diff: compare index and worktree images");
+        diff_view view(ui);
+        using namespace rap::layout;
+        auto window = create_window(
+            ui, rap::layout::window{"Images", {canvas{}.focusable(true).bind(view.canvas)}});
+        view.attach();
+        view.set(std::move(unstaged), dir, {});
+        const auto expanded = diff_view_test::lines(view);
+        view.fold_all(true);
+        check(expanded > 2 && diff_view_test::lines(view) == 1,
+              "diff: folding an image leaves just its heading");
+        view.fold_all(false);
+        check(diff_view_test::lines(view) == expanded, "diff: expanding restores the preview");
         write(small.body);
         auto stale = parse_diff(patch);
         load_diff_images(stale, dir, task);
         check(stale.images.empty(), "diff: never substitute a different working tree image");
+        view.set(std::move(stale), dir, {});
+        check(diff_view_test::lines(view) == 2,
+              "diff: unavailable previews keep the binary notice");
         std::filesystem::remove(image);
         auto removed = parse_diff(git({"diff", "--", name}));
         load_diff_images(removed, dir, task);

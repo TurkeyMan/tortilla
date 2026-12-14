@@ -3,6 +3,8 @@
 
 #include <rapport/rapport.h>
 
+#include <unordered_map>
+
 namespace tortilla
 {
 
@@ -34,6 +36,7 @@ private:
     {
         message,
         file,
+        image,
         hunk,
         gap,
         context,
@@ -71,6 +74,12 @@ private:
     void follow_scroll();
     void scroll(float x, float y);
     void paint(rap::painter&, rap::size_f);
+    struct preview
+    {
+        std::unique_ptr<rap::image> before, after;
+        size_t lines;
+    };
+    void paint_preview(rap::painter&, const preview&, float y) const;
     struct pinned_file
     {
         size_t index;
@@ -86,6 +95,7 @@ private:
 
     rap::ui& ui_;
     diff_model model_;
+    std::unordered_map<size_t, preview> previews_;
     std::string dir_, old_path_;
     std::vector<row> rows_;
     std::vector<size_t> files_;

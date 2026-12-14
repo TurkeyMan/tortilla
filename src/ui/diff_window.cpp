@@ -321,6 +321,7 @@ private:
                 auto filtered = ignore && can_ignore ? run(true) : git_result{};
                 const auto& patch = ignore && can_ignore ? filtered : original;
                 auto model = valid(patch) ? parse_diff(patch.output) : diff_model{};
+                load_diff_images(model, dir, *task, old_path, no_index ? args[4] : "");
                 if (task->cancelled() || weak.expired()) return;
                 bool blank = ignore && can_ignore && valid(patch) &&
                              patch.output.find("diff --git ") == std::string::npos;
