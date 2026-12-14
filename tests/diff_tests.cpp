@@ -18,6 +18,9 @@ struct diff_view_test
         view.size_ = {width, 200};
         view.reflow();
     }
+    static void scroll(diff_view& view, float x, float y) { view.scroll(x, y); }
+    static float x(const diff_view& view) { return view.x_; }
+    static float y(const diff_view& view) { return view.y_; }
     static float horizontal_range(const diff_view& view) { return view.max_x(); }
     static size_t lines(const diff_view& view) { return view.visible_.size(); }
 };
@@ -105,6 +108,10 @@ void run_diff_tests(rap::ui& ui, const std::string& scratch)
         view.key({.key = rap::key::character, .codepoint = '+'});
         check(all().contains("row 15\n") && !all().contains("row 21\n"),
               "diff: reveal ten lines around a hunk");
+        auto filtered_patch = git({"diff", "-w", "HEAD^", "HEAD"});
+        view.refilter(parse_diff(filtered_patch));
+        check(all().contains("row 15\n") && !all().contains("row 21\n"),
+              "diff: ignore whitespace keeps expanded context");
         view.key({.key = rap::key::character, .codepoint = '-'});
         check(!all().contains("row 15\n"), "diff: remove extra context");
         view.full_file();
@@ -132,6 +139,32 @@ void run_diff_tests(rap::ui& ui, const std::string& scratch)
         diff_view_test::resize(view, 1100);
         check(diff_view_test::lines(view) < wrapped && all() == selected,
               "diff: wrapping follows the window width");
+
+        const std::string spaces =
+            "diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1 +1 @@\n-abc\n+ abc\n";
+        std::string code = "diff --git a/b b/b\n--- a/b\n+++ b/b\n@@ -1 +1,30 @@\n-old\n";
+        for (int n = 0; n < 30; ++n) code += "+" + long_line + std::to_string(n) + "\n";
+        view.set(parse_diff(spaces + code), dir, {});
+        diff_view_test::resize(view, 240);
+        for (bool wrap : {true, false})
+        {
+            view.set_wrap(wrap);
+            diff_view_test::scroll(view, 30, 451.5f);
+            const float x = diff_view_test::x(view), y = diff_view_test::y(view);
+            view.refilter(parse_diff(code));
+            const float filtered = diff_view_test::y(view);
+            check(filtered > 0 && filtered < y && diff_view_test::x(view) == x,
+                  "diff: removing a whitespace-only file keeps the same line in view");
+            view.find("tail", true, 0, false);
+            check(diff_view_test::y(view) == filtered && diff_view_test::x(view) == x,
+                  "diff: refreshing Find leaves the viewport alone");
+            view.refilter(parse_diff(spaces + code));
+            check(diff_view_test::y(view) == y && diff_view_test::x(view) == x,
+                  "diff: toggling whitespace back restores the exact scroll offset");
+        }
+        view.set(parse_diff(code), dir, {});
+        check(!diff_view_test::x(view) && !diff_view_test::y(view),
+              "diff: opening another patch starts at the top");
     }
     auto show = parse_diff(git({"show", "--format=fuller", "HEAD"}));
     check(!show.preamble.empty() && show.files.size() == 1,

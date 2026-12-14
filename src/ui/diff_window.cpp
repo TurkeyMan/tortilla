@@ -259,6 +259,14 @@ public:
         title_ = title;
         dir_ = dir;
         args_ = args;
+        content_.clear();
+        blank_ = false;
+        view_.set({}, {}, {});
+        toolbar_->set_visible(false);
+        view_.canvas->set_visible(false);
+        text_->set_visible(true);
+        text_->set_text(args_.empty() ? "" : _("Loading…"), {});
+        matches_.clear();
         load();
     }
 
@@ -280,14 +288,6 @@ private:
     {
         if (pending_) pending_->cancel();
         pending_.reset();
-        content_.clear();
-        blank_ = false;
-        view_.set({}, {}, {});
-        toolbar_->set_visible(false);
-        view_.canvas->set_visible(false);
-        text_->set_visible(true);
-        text_->set_text(args_.empty() ? "" : _("Loading…"), {});
-        matches_.clear();
         if (args_.empty()) return;
         auto task = pending_ = std::make_shared<git_canceller>();
         auto weak = weak_from_this();
@@ -333,17 +333,23 @@ private:
                         s->pending_.reset();
                         s->content_ = std::move(text);
                         s->blank_ = blank;
-                        s->view_.set(std::move(model), s->dir_, std::move(old_path));
+                        // A whitespace toggle leaves the old patch on screen while git runs.
+                        // Keep it behind the empty-state text too, so toggling back restores it.
+                        const bool refresh = !s->view_.empty();
+                        if (!refresh)
+                            s->view_.set(std::move(model), s->dir_, std::move(old_path));
+                        else if (!blank)
+                            s->view_.refilter(std::move(model));
                         s->toolbar_->set_visible(!s->view_.empty() || blank);
                         s->ignore_->set_visible(can_ignore);
-                        s->display();
+                        s->display(!refresh);
                     });
             })
             .detach();
     }
 
-    bool structured() const { return !raw_->checked() && !view_.empty(); }
-    void display()
+    bool structured() const { return !blank_ && !raw_->checked() && !view_.empty(); }
+    void display(bool reveal_match = true)
     {
         const bool review = structured();
         sections_->set_visible(review);
@@ -359,7 +365,7 @@ private:
                 text_->set_text(content_, diff_spans(content_));
         }
         if (find_shown_)
-            search();
+            search(reveal_match);
         else if (review)
             view_.canvas->focus();
         else
@@ -421,10 +427,11 @@ private:
 
     // Re-runs the search for the query and selects the first match at or
     // after the caret: find as you type.
-    void search()
+    void search(bool reveal_match = true)
     {
         if (structured())
-            return count_->set_text(view_.find(query_->text(), match_case_->checked(), 0));
+            return count_->set_text(
+                view_.find(query_->text(), match_case_->checked(), 0, reveal_match));
         matches_ = find_all(blank_ && !raw_->checked() ? std::string() : content_, query_->text(),
                             match_case_->checked());
         current_ = -1;

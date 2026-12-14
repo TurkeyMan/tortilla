@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <thread>
+#include <unordered_map>
 
 namespace tortilla
 {
@@ -55,6 +56,34 @@ size_t byte_at(std::string_view text, int column)
     }
     return text.size();
 }
+
+void keep_sections(diff_file& file, diff_file& old)
+{
+    file.folded = old.folded;
+    for (auto& h : file.hunks)
+    {
+        auto match =
+            std::lower_bound(old.hunks.begin(), old.hunks.end(), h.old_before,
+                             [](const diff_hunk& a, int start) { return a.old_before < start; });
+        if (match != old.hunks.end() && match->old_before == h.old_before) h.folded = match->folded;
+    }
+    if (!old.context || old.old_id != file.old_id || !file.set_context(std::move(*old.context)))
+        return;
+    file.full = old.full;
+    // Only reuse expanded ranges when they still describe the same lines.
+    for (auto& gap : file.gaps)
+    {
+        auto match =
+            std::lower_bound(old.gaps.begin(), old.gaps.end(), gap.old_before,
+                             [](const diff_gap& a, int start) { return a.old_before < start; });
+        if (match != old.gaps.end() && match->old_before == gap.old_before &&
+            match->count == gap.count)
+        {
+            gap.top = match->top;
+            gap.bottom = match->bottom;
+        }
+    }
+}
 }  // namespace
 
 void diff_view::attach()
@@ -87,6 +116,50 @@ void diff_view::set(diff_model model, std::string dir, std::string old_path)
     x_ = y_ = 0;
     build();
     if (!empty()) current_ = header(0, 0, model_.files[0].hunks.empty() ? kind::file : kind::hunk);
+}
+
+void diff_view::refilter(diff_model model)
+{
+    // A whitespace-only file or hunk can disappear above the viewport.
+    // Anchor the first visible source line, including its wrapped fragment.
+    float x = x_, y = y_;
+    std::unordered_map<std::string_view, size_t> files;
+    for (size_t i = 0; i < model.files.size(); ++i) files.emplace(model.files[i].name, i);
+    size_t file = model.files.size(), byte = 0;
+    int old_line = 0, new_line = 0;
+    size_t n = size_t(y / height_) + 1;
+    if (pinned_header())
+    {
+        for (; n < visible_.size() && n * height_ - y < size_.h; ++n)
+        {
+            const auto& r = rows_[visible_[n].row];
+            if (!r.old_line && !r.new_line) continue;
+            auto it = files.find(model_.files[r.file].name);
+            if (it == files.end()) continue;
+            file = it->second;
+            old_line = r.old_line;
+            new_line = r.new_line;
+            byte = visible_[n].byte;
+            break;
+        }
+    }
+
+    for (auto& old : model_.files)
+        if (auto it = files.find(old.name); it != files.end())
+            keep_sections(model.files[it->second], old);
+    set(std::move(model), dir_, old_path_);
+    if (file < files_.size())
+    {
+        for (size_t j = files_[file]; j < rows_.size() && rows_[j].file == file; ++j)
+        {
+            const auto& r = rows_[j];
+            if (new_line ? r.new_line != new_line : r.old_line != old_line) continue;
+            y += (float(visible_position(j, byte)) - float(n)) * height_;
+            break;
+        }
+    }
+    scroll(x, y);
+    follow_scroll();
 }
 
 void diff_view::build()
@@ -718,7 +791,7 @@ std::string diff_view::selection() const
     return out;
 }
 
-std::string diff_view::find(const std::string& query, bool match_case, int direction)
+std::string diff_view::find(const std::string& query, bool match_case, int direction, bool reveal)
 {
     if (!direction || matches_.empty())
     {
@@ -741,12 +814,17 @@ std::string diff_view::find(const std::string& query, bool match_case, int direc
         canvas->invalidate();
         return query.empty() ? std::string() : _("Not found");
     }
+    if (!reveal && !visible_.empty())
+    {
+        auto it = std::lower_bound(matches_.begin(), matches_.end(), visible_[hit(height_)]);
+        if (it != matches_.end()) match_ = size_t(it - matches_.begin());
+    }
     auto m = matches_[match_];
-    show(m.row, m.byte);
+    if (reveal) show(m.row, m.byte);
     anchor_ = m;
     caret_ = {m.row, m.byte + query.size()};
     auto& r = rows_[m.row];
-    if (!wrap_ && r.type != kind::message && r.type != kind::file)
+    if (reveal && !wrap_ && r.type != kind::message && r.type != kind::file)
         scroll(std::max(0.f, columns(r.text.substr(0, caret_.byte)) * cell_ + text_left(r) + 30 -
                                  size_.w),
                y_);

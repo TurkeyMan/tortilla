@@ -19,12 +19,13 @@ public:
     void attach();
     void set(diff_model, std::string dir, std::string old_path);
     bool empty() const { return model_.files.empty(); }
+    void refilter(diff_model);
     void set_wrap(bool);
     void fold_all(bool fold);
     void move(int direction, bool files);
     void full_file();
     std::string selection() const;
-    std::string find(const std::string& text, bool match_case, int direction);
+    std::string find(const std::string& text, bool match_case, int direction, bool reveal = true);
     bool key(const rap::key_event&);
 
 private:
