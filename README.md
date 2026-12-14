@@ -12,7 +12,7 @@
   <a href="#installing">Installation guide</a>
 </p>
 
-Right-click a file or folder in Windows Explorer or your Linux file manager
+Right-click a file or folder in Windows Explorer, Finder or your Linux file manager
 to commit changes, compare revisions, run blame or browse its history.
 Open the log to explore the commit graph, rebase interactively or track down
 a regression with bisect.
@@ -93,10 +93,9 @@ or [get direct image links](docs/SCREENSHOTS.md).
   and PCManFM-Qt and PCManFM; icon badges in Nautilus (beside the icon, or
   after the name in the list), Nemo, Caja and Dolphin. Thunar and PCManFM
   give extensions no way to badge icons.
-
 - **macOS** (experimental local build, tested on Apple silicon with macOS 27).
-  The Qt 6 app opens repositories from its welcome window or the command line.
-  Finder context menus and badges are unavailable. See [Building on macOS](#macos).
+  The Qt 6 app includes an optional Finder Sync extension for context menus,
+  a toolbar button and status badges. See [Building on macOS](#macos).
 
 ## Installing
 
@@ -183,6 +182,23 @@ Run `build/bin/tortilla log /path/to/repo` to open a specific repository.
 The app is signed locally and uses Homebrew's Qt and libgit2 at runtime.
 You can copy it to `~/Applications` on the build machine. CMake applies the
 Rapport changes in the build directory and leaves the submodule untouched.
+
+#### Finder integration
+
+Open the installed copy of Tortilla. In **Settings > Context Menu**, click
+**Finder Extensions...** and enable Tortilla in System Settings. Open a
+repository's log once to add it to Finder. The extension follows Tortilla's
+20 most recent repositories, including their subfolders.
+
+Right-click a file in Finder and choose **Git Show log** to see its history.
+You can also add Tortilla to the Finder toolbar via **View > Customize Toolbar**.
+Badges mark clean, modified, added and conflicted items. Untracked and
+ignored files have no badge.
+
+macOS runs the Finder Sync extension and its private XPC helper. The helper
+uses Tortilla's shared shell provider for menus and commands. The status
+cache starts on demand and exits after about 15 minutes of inactivity.
+You can quit the main app and keep using Finder.
 
 ### Windows
 
