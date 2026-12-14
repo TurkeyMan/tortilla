@@ -22,7 +22,7 @@ set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 # Windows builds are self-contained: rapport and its Win32 backend linked
 # in, and with MSVC the static C runtime, so tortilla.exe needs no DLLs of
 # ours (tortilla-shell.dll is separate only because Explorer loads it).
-if(WIN32 AND NOT DEFINED RAPPORT_STATIC)
+if((WIN32 OR APPLE) AND NOT DEFINED RAPPORT_STATIC)
     set(RAPPORT_STATIC ON CACHE BOOL "Link rapport and its backends into tortilla")
 endif()
 if(MSVC)
@@ -39,7 +39,13 @@ if(UNIX AND NOT APPLE)
         "Where Tortilla's own rapport installs, under the prefix")
 endif()
 
+if(APPLE)
+    enable_language(OBJCXX)
+endif()
 add_subdirectory(rapport)
+if(APPLE)
+    include(cmake/macos.cmake)
+endif()
 
 # Package: tortilla-core (the app; links no toolkit).
 # The user-facing packages tortilla-gtk3 / tortilla-qt / ... depend on this and
@@ -213,6 +219,10 @@ target_link_libraries(tortilla_app PUBLIC rapport::rapport tortilla_git)
 
 add_executable(tortilla src/main.cpp)
 target_link_libraries(tortilla PRIVATE rapport::rapport tortilla_app)
+if(APPLE)
+    target_link_libraries(tortilla_app PUBLIC rapport::shell_finder)
+    tortilla_macos_bundle(tortilla)
+endif()
 if(WIN32)
     enable_language(RC)
     target_sources(tortilla PRIVATE data/windows/tortilla.rc)
@@ -227,7 +237,7 @@ endif()
 # (a registration inside a static library would be dropped by the linker).
 if(RAPPORT_STATIC)
     set(builtins "#include <rapport/rapport.h>\n")
-    foreach(backend win32 qt6 gtk4 gtk3)
+    foreach(backend cocoa win32 qt6 gtk4 gtk3)
         if(TARGET rapport::backend_${backend})
             string(APPEND builtins "RAPPORT_BUILTIN_BACKEND(${backend});\n")
             target_link_libraries(tortilla PRIVATE rapport::backend_${backend})
@@ -245,13 +255,17 @@ endif()
 rapport_add_shell_extension(tortilla-shell
     NAME "Tortilla" ID org.tortilla.Tortilla
     WINDOWS_CLSID {D73E7C0C-F88B-4DD5-AC56-9AABAB52E4EB}
+    MACOS_BUNDLE tortilla MACOS_SIGN_IDENTITY "${TORTILLA_SIGN_IDENTITY}"
+    MACOS_TOOLBAR_SYMBOL arrow.triangle.branch
+    MACOS_TOOLBAR_TIP "Git commands for this folder or selection"
+    MACOS_RESOURCES ${TORTILLA_FINDER_ICONS}
     SOURCES src/shell/shell_provider.cpp src/cache/channel.cpp src/cache/badge_changes.cpp)
 target_include_directories(tortilla-shell_provider PRIVATE src)
 target_sources(tortilla-shell_provider PRIVATE src/util/settings_recovery.cpp src/util/sha256.cpp)
 if(WIN32)
     target_link_libraries(tortilla-shell_provider PRIVATE advapi32)
 endif()
-if(UNIX AND NOT APPLE)
+if(UNIX)
     include(GNUInstallDirs)
     target_compile_definitions(tortilla-shell_provider PRIVATE
         TORTILLA_INSTALL_BINDIR="${CMAKE_INSTALL_FULL_BINDIR}")
@@ -265,7 +279,11 @@ add_custom_command(TARGET tortilla-shell-probe POST_BUILD
             $<TARGET_FILE_DIR:tortilla-shell-probe>/menu
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/data/windows/badges
             $<TARGET_FILE_DIR:tortilla-shell-probe>/badges)
-target_link_libraries(tortilla PRIVATE rapport::shell)
+if(APPLE)
+    tortilla_sign_macos_bundle(tortilla)
+else()
+    target_link_libraries(tortilla PRIVATE rapport::shell)
+endif()
 
 # The welcome window's mascot, built in: nothing to install or lose.
 set(TORTILLA_MASCOT_PNG ${CMAKE_CURRENT_SOURCE_DIR}/data/icons/hicolor/256x256/apps/tortilla.png)
@@ -310,7 +328,10 @@ endif()
 # finds them as an installed one does.
 file(GLOB TORTILLA_TRANSLATIONS CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/data/translations/*.po ${CMAKE_CURRENT_SOURCE_DIR}/rapport/i18n/*.po)
-if(TORTILLA_TRANSLATIONS)
+if(APPLE)
+    target_sources(tortilla PRIVATE ${TORTILLA_TRANSLATIONS})
+    set_source_files_properties(${TORTILLA_TRANSLATIONS} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/translations)
+elseif(TORTILLA_TRANSLATIONS)
     add_custom_target(tortilla-translations ALL
         COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:tortilla>/translations
         COMMAND ${CMAKE_COMMAND} -E copy_if_different ${TORTILLA_TRANSLATIONS}
@@ -407,5 +428,14 @@ if(RAPPORT_STATIC AND TARGET rapport::backend_null)
     foreach(test tortilla-tests tortilla-rebase-tests)
         target_sources(${test} PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/null_backend.cpp)
         target_link_libraries(${test} PRIVATE rapport::backend_null)
+    endforeach()
+endif()
+
+if(APPLE AND RAPPORT_STATIC)
+    foreach(test welcome log windows remote)
+        add_executable(tortilla-${test}-test tests/macos_${test}.mm
+                       ${CMAKE_CURRENT_BINARY_DIR}/builtin_backends.cpp)
+        set_target_properties(tortilla-${test}-test PROPERTIES OBJCXX_STANDARD 23)
+        target_link_libraries(tortilla-${test}-test PRIVATE tortilla_app rapport::backend_cocoa)
     endforeach()
 endif()

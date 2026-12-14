@@ -11,7 +11,7 @@
 #include <fcntl.h>
 #include <poll.h>
 #include <sys/file.h>
-#include <sys/socket.h>
+#include "util/unix_socket.h"
 #include <sys/stat.h>
 #include <sys/un.h>
 #include <unistd.h>
@@ -409,7 +409,7 @@ std::expected<void, std::string> serve(std::string_view name, const answer_fn& a
     if (path.size() >= sizeof addr.sun_path)
         return std::unexpected("socket path too long: " + path);
     std::memcpy(addr.sun_path, path.c_str(), path.size() + 1);
-    const int listener = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    const int listener = ipc::stream();
     if (listener < 0) return std::unexpected(std::string("socket: ") + std::strerror(errno));
     unlink(path.c_str());  // a server before ours, gone (hold_single says so)
     if (bind(listener, reinterpret_cast<sockaddr*>(&addr), sizeof addr) != 0 ||
@@ -419,7 +419,7 @@ std::expected<void, std::string> serve(std::string_view name, const answer_fn& a
     for (;;)
     {
         free->acquire();
-        const int c = accept4(listener, nullptr, nullptr, SOCK_CLOEXEC | SOCK_NONBLOCK);
+        const int c = ipc::accept_client(listener);
         if (c < 0)
         {
             const int e = errno;
@@ -442,7 +442,7 @@ std::expected<std::string, ask_error> ask(std::string_view name, std::string_vie
     addr.sun_family = AF_UNIX;
     if (path.size() >= sizeof addr.sun_path) return std::unexpected(ask_error::failed);
     std::memcpy(addr.sun_path, path.c_str(), path.size() + 1);
-    const int s = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
+    const int s = ipc::stream(true);
     if (s < 0) return std::unexpected(ask_error::failed);
     struct closer
     {

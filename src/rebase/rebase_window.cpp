@@ -197,22 +197,18 @@ void rebase_window::build(const std::string& upstream)
                         tabs{
                             {_("Revision Files"),
                              vbox{
-                                 revision_files_.list("rebase.revision").soft_selection().stretch()}
-                                 .handle(revision_page_)},
+                                 revision_files_.list("rebase.revision").soft_selection().stretch()}},
                             {_("Conflict Files"), vbox{conflict_files_.list("rebase.conflicts")
                                                            .soft_selection()
-                                                           .stretch()}
-                                                      .handle(conflict_page_)},
+                                                           .stretch()}},
                             {_("Commit Message"),
-                             vbox{text_view{}.read_only().bind(message_).stretch()}.handle(
-                                 message_page_)},
+                             vbox{text_view{}.read_only().bind(message_).stretch()}},
                             {_("Log"), vbox{text_view{}
                                                 .monospace()
                                                 .read_only()
                                                 .wrap(false)
                                                 .bind(log_)
-                                                .stretch()}
-                                           .handle(log_page_)},
+                                                .stretch()}},
                         }
                             .bind(tabs_)
                             .stretch(),
@@ -288,8 +284,8 @@ void rebase_window::build(const std::string& upstream)
     engine_ = std::make_unique<rebase_engine>(ui_, repo_.workdir(), repo_.git_dir(), model_, hooks);
 
     post_->set_visible(false);
-    conflict_page_->set_visible(false);
-    log_page_->set_visible(false);
+    tabs_->set_page_visible(page_conflict, false);
+    tabs_->set_page_visible(page_log, false);
     reload_list();
 }
 
@@ -536,11 +532,11 @@ void rebase_window::update_controls()
 
     if (!before)
     {
-        revision_page_->set_visible(false);
+        tabs_->set_page_visible(page_revision, false);
         bool done = stage == rebase_stage::done;
-        conflict_page_->set_visible(!done);
-        message_page_->set_visible(!done);
-        log_page_->set_visible(true);
+        tabs_->set_page_visible(page_conflict, !done);
+        tabs_->set_page_visible(page_message, !done);
+        tabs_->set_page_visible(page_log, true);
         if (stage == rebase_stage::conflict || stage == rebase_stage::squash_conflict)
         {
             refresh_conflicts();

@@ -11,6 +11,10 @@
 #include <filesystem>
 #include <memory>
 
+#ifdef __APPLE__
+#include <rapport/shell.h>
+#endif
+
 namespace tortilla
 {
 namespace
@@ -56,6 +60,9 @@ void remember_repository(const std::string& path)
 {
     if (path.empty()) return;
     settings::get().add_to_history(k_recent_key, folder_text(path), k_recent_kept);
+#ifdef __APPLE__
+    rap::shell::monitored_directories_changed();
+#endif
 }
 
 void open_repository_dialog(rap::ui& ui, rap::window* parent,
