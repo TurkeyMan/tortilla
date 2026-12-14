@@ -17,7 +17,8 @@ std::filesystem::path translations_dir()
     // Installed: <prefix>/bin/tortilla beside <prefix>/translations
     // (Windows) or <prefix>/share/tortilla/translations (Linux); built: the
     // build's bin/translations.
-    for (const fs::path& p : {bin.parent_path() / "translations",
+    for (const fs::path& p : {bin.parent_path() / "Resources" / "translations",
+                              bin.parent_path() / "translations",
                               bin.parent_path() / "share" / "tortilla" / "translations",
                               bin / "translations"})
     {

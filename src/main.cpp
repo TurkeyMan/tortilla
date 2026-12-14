@@ -129,7 +129,7 @@
 #include <set>
 #include <string>
 
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__APPLE__)
 #include <spawn.h>
 #include <sys/wait.h>
 
@@ -246,6 +246,13 @@ void open_forwarded_log(rap::ui& ui, const tortilla::log_request& r)
 
 int main(int argc, char** argv)
 {
+#ifdef __APPLE__
+    // Finder's PATH normally omits Homebrew tools such as gh and git-lfs.
+    std::string search = rap::sys::env("PATH").value_or("/usr/bin:/bin:/usr/sbin:/sbin");
+    for (const std::string dir : {"/opt/homebrew/bin", "/usr/local/bin"})
+        if ((":" + search + ":").find(":" + dir + ":") == std::string::npos) search += ":" + dir;
+    setenv("PATH", search.c_str(), 1);
+#endif
     // The language first: what follows shows text, and git inherits it.
     tortilla::setup_language();
     // Started by git or ssh for an answer (a password, a passphrase): asked
@@ -441,7 +448,7 @@ int main(int argc, char** argv)
     if (!ui)
     {
         std::fprintf(stderr, "%s", ui.error().c_str());
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__APPLE__)
         // Only tortilla-core installed: the toolkit is a package of its own,
         // chosen to suit the desktop. Said where a menu launch shows it too.
         const std::string text = _("Tortilla needs one of its user interfaces: install tortilla-gtk4, "
@@ -451,7 +458,7 @@ int main(int argc, char** argv)
 #endif
         return 1;
     }
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__APPLE__)
     show_toolkit_hint(**ui, opts);
 #endif
     auto settings_warnings = tortilla::track_settings_warnings(**ui);

@@ -224,6 +224,9 @@ target_link_libraries(tortilla_app PUBLIC rapport::rapport tortilla_git)
 
 add_executable(tortilla src/main.cpp)
 target_link_libraries(tortilla PRIVATE rapport::rapport tortilla_app)
+if(APPLE)
+    tortilla_macos_bundle(tortilla)
+endif()
 if(WIN32)
     enable_language(RC)
     target_sources(tortilla PRIVATE data/windows/tortilla.rc)
@@ -321,7 +324,10 @@ endif()
 # finds them as an installed one does.
 file(GLOB TORTILLA_TRANSLATIONS CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/data/translations/*.po ${CMAKE_CURRENT_SOURCE_DIR}/rapport/i18n/*.po)
-if(TORTILLA_TRANSLATIONS)
+if(APPLE)
+    target_sources(tortilla PRIVATE ${TORTILLA_TRANSLATIONS})
+    set_source_files_properties(${TORTILLA_TRANSLATIONS} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/translations)
+elseif(TORTILLA_TRANSLATIONS)
     add_custom_target(tortilla-translations ALL
         COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:tortilla>/translations
         COMMAND ${CMAKE_COMMAND} -E copy_if_different ${TORTILLA_TRANSLATIONS}
