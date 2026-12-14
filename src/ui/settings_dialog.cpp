@@ -64,6 +64,7 @@ constexpr action_icon_style k_icon_styles[] = {action_icon_style::document,
 struct state
 {
     rap::ui* ui = nullptr;
+    std::unique_ptr<class menu_entries> menu_entries;  // the window detaches its list first
     std::unique_ptr<rap::window> window;
     // Appearance, in k_appearance_choices' order; shown live as it's
     // chosen, and back as saved on Cancel.
@@ -100,7 +101,6 @@ struct state
     std::vector<detected_merge_tool> merge_tools;
     int merge_custom_index() const { return int(merge_tools.size()); }
     // Context Menu: where each entry shows, and the options below it.
-    std::unique_ptr<class menu_entries> menu_entries;
     rap::list* menu_list = nullptr;
     rap::drop_down* menu_shows = nullptr;
     rap::check* hide_outside = nullptr;

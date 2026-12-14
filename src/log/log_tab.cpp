@@ -465,7 +465,7 @@ std::string log_tab::repository_state() const
         const auto time = std::filesystem::last_write_time(p, ec).time_since_epoch().count();
         const auto size =
             std::filesystem::is_regular_file(status) ? std::filesystem::file_size(p, ec) : 0;
-        state += rap::sys::path_to_utf8(p) + ':' + std::to_string(time) + ':' +
+        state += rap::sys::path_to_utf8(p) + ':' + std::to_string(static_cast<long long>(time)) + ':' +
                  std::to_string(size) + '\n';
     };
     for (const char* f :

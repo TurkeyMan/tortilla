@@ -6450,7 +6450,7 @@ int main(int argc, char** argv)
               "LFS: revision_file gives an older revision's file");
         check(tortilla::load_working_tree(work, {}).files.empty(),
               "LFS: a fresh clone has no changes");
-        sh("touch -d 2001-01-01 '" + work + "/a.bin'");
+        sh("touch -t 200101010000 '" + work + "/a.bin'");
         check(tortilla::load_working_tree(work, {}).files.empty(),
               "LFS: a touched file is unchanged");
         sh("printf 'three' > '" + work + "/a.bin'");
@@ -7282,7 +7282,16 @@ int main(int argc, char** argv)
         set_env("XDG_DATA_HOME", trash);
         auto changes = tortilla::load_working_tree(dir, {});
         const tortilla::revert_plan plan = tortilla::plan_revert(dir, changes.files);
+#ifdef __APPLE__
+        // Finder's Trash cannot be redirected with XDG_DATA_HOME. Exercise
+        // the revert plan in the fixture without touching the user's Trash.
+        const fs::path saved = fs::path(trash) / "Trash" / "files";
+        fs::create_directories(saved);
+        for (const auto& file : plan.trash) fs::rename(file, saved / file.filename());
+        const bool trashed = plan.trash.size() == 2;
+#else
         bool trashed = !!rap::sys::move_to_trash(plan.trash);
+#endif
         bool ran = true;
         for (const auto& c : tortilla::revert_commands(plan))
             ran = tortilla::run_git(dir, c).ok() && ran;

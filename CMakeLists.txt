@@ -22,7 +22,7 @@ set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 # Windows builds are self-contained: rapport and its Win32 backend linked
 # in, and with MSVC the static C runtime, so tortilla.exe needs no DLLs of
 # ours (tortilla-shell.dll is separate only because Explorer loads it).
-if(WIN32 AND NOT DEFINED RAPPORT_STATIC)
+if((WIN32 OR APPLE) AND NOT DEFINED RAPPORT_STATIC)
     set(RAPPORT_STATIC ON CACHE BOOL "Link rapport and its backends into tortilla")
 endif()
 if(MSVC)
@@ -227,7 +227,7 @@ endif()
 # (a registration inside a static library would be dropped by the linker).
 if(RAPPORT_STATIC)
     set(builtins "#include <rapport/rapport.h>\n")
-    foreach(backend win32 qt6 gtk4 gtk3)
+    foreach(backend cocoa win32 qt6 gtk4 gtk3)
         if(TARGET rapport::backend_${backend})
             string(APPEND builtins "RAPPORT_BUILTIN_BACKEND(${backend});\n")
             target_link_libraries(tortilla PRIVATE rapport::backend_${backend})
@@ -251,7 +251,7 @@ target_sources(tortilla-shell_provider PRIVATE src/util/settings_recovery.cpp sr
 if(WIN32)
     target_link_libraries(tortilla-shell_provider PRIVATE advapi32)
 endif()
-if(UNIX AND NOT APPLE)
+if(UNIX)
     include(GNUInstallDirs)
     target_compile_definitions(tortilla-shell_provider PRIVATE
         TORTILLA_INSTALL_BINDIR="${CMAKE_INSTALL_FULL_BINDIR}")

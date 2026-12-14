@@ -129,7 +129,7 @@
 #include <set>
 #include <string>
 
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__APPLE__)
 #include <spawn.h>
 #include <sys/wait.h>
 
@@ -426,6 +426,13 @@ int main(int argc, char** argv)
     opts.look.alert_dialogs = true;
     opts.look.boxed_lists = true;
     auto ui = rap::ui::load(argc, argv, opts);
+    // Quit from the macOS app menu or a snapshot can end the event loop
+    // without closing each window. Stop the host first, then drop windows
+    // before the UI and the static window registries are destroyed.
+    struct window_cleanup
+    {
+        ~window_cleanup() { tortilla::windows::shutdown(); }
+    } cleanup;
     // The endpoint claimed above: from here on held after the ui, so it's
     // gone (its thread stopped, posting nothing more) before the ui is.
     // Until serve_logs() below, requests wait; ending before then (a
@@ -434,7 +441,7 @@ int main(int argc, char** argv)
     if (!ui)
     {
         std::fprintf(stderr, "%s", ui.error().c_str());
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__APPLE__)
         // Only tortilla-core installed: the toolkit is a package of its own,
         // chosen to suit the desktop. Said where a menu launch shows it too.
         const std::string text = _("Tortilla needs one of its user interfaces: install tortilla-gtk4, "
@@ -444,7 +451,7 @@ int main(int argc, char** argv)
 #endif
         return 1;
     }
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__APPLE__)
     show_toolkit_hint(**ui, opts);
 #endif
     auto settings_warnings = tortilla::track_settings_warnings(**ui);

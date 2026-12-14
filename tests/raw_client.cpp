@@ -7,7 +7,7 @@
 #include <windows.h>
 #else
 #include <poll.h>
-#include <sys/socket.h>
+#include "util/unix_socket.h"
 #include <sys/un.h>
 #include <unistd.h>
 
@@ -95,7 +95,7 @@ raw_client::raw_client(const std::string& address)
     addr.sun_family = AF_UNIX;
     if (address.size() >= sizeof addr.sun_path) return;
     std::memcpy(addr.sun_path, address.c_str(), address.size() + 1);
-    const int s = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    const int s = ipc::stream();
     if (s < 0) return;
     if (connect(s, reinterpret_cast<sockaddr*>(&addr), sizeof addr) != 0)
     {

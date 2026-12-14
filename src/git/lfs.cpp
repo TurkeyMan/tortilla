@@ -74,7 +74,7 @@ bool uses_lfs(const std::string& workdir)
         {
             const auto p = rap::sys::path_from_utf8(workdir) / file;
             const auto when = std::filesystem::last_write_time(p, ec);
-            key += '|' + (ec ? std::string() : std::to_string(when.time_since_epoch().count())) +
+            key += '|' + (ec ? std::string() : std::to_string(static_cast<long long>(when.time_since_epoch().count()))) +
                    ':' + std::to_string(ec ? 0 : std::filesystem::file_size(p, ec));
         }
     }
