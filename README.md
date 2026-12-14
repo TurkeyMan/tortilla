@@ -77,6 +77,7 @@ requests without leaving the log.
   drag the gap between changes to reveal unchanged lines. Use `N` and `P` to
   move between hunks, or hold Shift to move between files. `←` and `→` fold
   and unfold, `+` and `-` adjust extra context and `F` toggles the full file.
+  Lines wrap by default. Turn off **Wrap lines** to scroll code horizontally.
   **Raw patch** and **Save As** keep Git's original output, even when
   **Ignore whitespace** is on.
 - **Remotes**: clone, fetch, pull and push with progress; passwords and host

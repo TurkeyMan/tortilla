@@ -150,6 +150,11 @@ public:
                         }
                             .handle(sections_),
                         spacer{},
+                        check{_("Wrap lines"), true}.bind(wrap_).on_toggled(
+                            [weak](bool on)
+                            {
+                                if (auto w = weak.lock()) w->view_.set_wrap(on);
+                            }),
                         check{_("Ignore whitespace")}.bind(ignore_).on_toggled(
                             [weak](bool)
                             {
@@ -161,7 +166,6 @@ public:
                                 if (auto w = weak.lock()) w->display();
                             }),
                     }
-                        .margins()
                         .handle(toolbar_),
                     canvas{}.focusable(true).bind(view_.canvas).stretch(),
                     text_view{}.read_only().monospace().wrap(false).bind(text_).stretch(),
@@ -187,7 +191,6 @@ public:
                                 }),
                         label{""}.bind(count_).width(12_ch),
                     }
-                        .margins()  // the window has none, so the text sits flush as in an editor
                         .handle(find_bar_),
                 }}}
                 .menu_bar({
@@ -226,7 +229,6 @@ public:
                          };
                      }},
                 })
-                .margins(false)
                 .size(120_ch, 45_lines));
 
         view_.attach();
@@ -345,6 +347,7 @@ private:
     {
         const bool review = structured();
         sections_->set_visible(review);
+        wrap_->set_visible(review);
         ignore_->set_enabled(!raw_->checked());
         text_->set_visible(!review);
         view_.canvas->set_visible(review);
@@ -522,7 +525,7 @@ private:
     std::vector<std::string> args_;
     std::shared_ptr<git_canceller> pending_;
     rap::widget *toolbar_ = nullptr, *sections_ = nullptr;
-    rap::check *ignore_ = nullptr, *raw_ = nullptr;
+    rap::check *wrap_ = nullptr, *ignore_ = nullptr, *raw_ = nullptr;
     bool blank_ = false;
     std::function<void()> on_closed_;
     std::function<void(rap::window*)> save_;

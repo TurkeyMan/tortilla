@@ -19,6 +19,7 @@ public:
     void attach();
     void set(diff_model, std::string dir, std::string old_path);
     bool empty() const { return model_.files.empty(); }
+    void set_wrap(bool);
     void fold_all(bool fold);
     void move(int direction, bool files);
     void full_file();
@@ -27,6 +28,7 @@ public:
     bool key(const rap::key_event&);
 
 private:
+    friend struct diff_view_test;
     enum class kind
     {
         message,
@@ -51,9 +53,11 @@ private:
     };
     void build();
     void filter();
+    void reflow();
+    std::string_view fragment(size_t n) const;
     size_t header(size_t file, size_t hunk, kind) const;
     void fold(size_t index, bool closed);
-    void show(size_t index);
+    void show(size_t index, size_t byte = 0);
     enum class expansion
     {
         above,
@@ -62,7 +66,7 @@ private:
         full
     };
     void expand(size_t file, size_t gap, int amount, expansion how);
-    size_t visible_position(size_t index) const;
+    size_t visible_position(size_t index, size_t byte = 0) const;
     void follow_scroll();
     void scroll(float x, float y);
     void paint(rap::painter&, rap::size_f);
@@ -83,8 +87,10 @@ private:
     diff_model model_;
     std::string dir_, old_path_;
     std::vector<row> rows_;
-    std::vector<size_t> visible_, files_;
-    std::vector<position> matches_;
+    std::vector<size_t> files_;
+    // Each visual line starts at a byte offset in the original patch row.
+    std::vector<position> visible_, matches_;
+    bool wrap_ = true;
     size_t match_ = 0;
     position anchor_{}, caret_{};
     size_t current_ = 0;

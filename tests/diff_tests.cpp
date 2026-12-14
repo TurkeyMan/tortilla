@@ -9,6 +9,20 @@
 #include <filesystem>
 #include <fstream>
 
+namespace tortilla
+{
+struct diff_view_test
+{
+    static void resize(diff_view& view, float width)
+    {
+        view.size_ = {width, 200};
+        view.reflow();
+    }
+    static float horizontal_range(const diff_view& view) { return view.max_x(); }
+    static size_t lines(const diff_view& view) { return view.visible_.size(); }
+};
+}  // namespace tortilla
+
 namespace tortilla::test
 {
 void run_diff_tests(rap::ui& ui, const std::string& scratch)
@@ -98,6 +112,26 @@ void run_diff_tests(rap::ui& ui, const std::string& scratch)
               "diff: full file includes trailing context");
         view.full_file();
         check(!all().contains("row 21\n"), "diff: toggle back to changes");
+
+        std::string long_line = std::string(75, 'x') + "🥑 tail";
+        view.set(parse_diff("diff --git a/foo b/foo\n--- a/foo\n+++ b/foo\n@@ -1 +1 @@\n-old\n+" +
+                            long_line + "\n"),
+                 dir, {});
+        diff_view_test::resize(view, 240);
+        auto wrapped = diff_view_test::lines(view);
+        auto selected = all();
+        check(selected.ends_with(long_line) && diff_view_test::horizontal_range(view) == 0,
+              "diff: wrapping preserves original text and disables sideways scrolling");
+        view.find("xx🥑 tail", true, 0);
+        check(view.selection() == "xx🥑 tail", "diff: find across a soft wrap");
+        view.set_wrap(false);
+        check(diff_view_test::horizontal_range(view) > 0 && diff_view_test::lines(view) < wrapped &&
+                  all() == selected,
+              "diff: unwrapping restores horizontal scrolling");
+        view.set_wrap(true);
+        diff_view_test::resize(view, 1100);
+        check(diff_view_test::lines(view) < wrapped && all() == selected,
+              "diff: wrapping follows the window width");
     }
     auto show = parse_diff(git({"show", "--format=fuller", "HEAD"}));
     check(!show.preamble.empty() && show.files.size() == 1,

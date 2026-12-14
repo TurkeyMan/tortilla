@@ -132,12 +132,14 @@ void diff_view::build()
     size_t digits = 4;
     for (auto& r : rows_)
     {
-        width_ = std::max(width_, float(columns(r.text)));
+        if (r.type == kind::line || r.type == kind::context || r.type == kind::hunk)
+            width_ = std::max(width_, float(columns(r.text)));
         if (std::max(r.old_line, r.new_line) >= 10000)
             digits = std::max(digits, std::to_string(std::max(r.old_line, r.new_line)).size());
     }
     gutter_ = float(2 * digits + 5);
     filter();
+    scroll(x_, y_);
 }
 
 void diff_view::filter()
@@ -151,9 +153,52 @@ void diff_view::filter()
             const auto& f = model_.files[r.file];
             if (f.folded || (r.type == kind::line && f.hunks[r.hunk].folded)) continue;
         }
-        visible_.push_back(i);
+        visible_.push_back({i, 0});
+        if (!size_.w || r.type == kind::file || r.type == kind::gap ||
+            (!wrap_ && r.type != kind::message))
+            continue;
+        const int limit = std::max(1, int((size_.w - text_left(r) - 15) / cell_));
+        if (r.text.size() <= size_t(limit) && !r.text.contains('\t')) continue;
+        auto rest = r.text;
+        while (!rest.empty())
+        {
+            auto count = byte_at(rest, limit);
+            if (count == rest.size()) break;
+            auto space = rest.substr(0, count).find_last_of(" \t");
+            if (space != rest.npos && space >= count / 2) count = space + 1;
+            rest.remove_prefix(count);
+            visible_.push_back({i, r.text.size() - rest.size()});
+        }
     }
-    scroll(x_, y_);
+}
+
+void diff_view::set_wrap(bool wrap)
+{
+    if (wrap_ == wrap) return;
+    wrap_ = wrap;
+    reflow();
+    scroll(0, y_);
+    canvas->focus();
+}
+
+void diff_view::reflow()
+{
+    if (visible_.empty()) return;
+    // Keep the same text at the top when the window or wrap mode changes.
+    size_t n = std::min(size_t(y_ / height_), visible_.size() - 1);
+    auto top = visible_[n];
+    float offset = y_ - n * height_;
+    filter();
+    y_ = visible_position(top.row, top.byte) * height_ + offset;
+}
+
+std::string_view diff_view::fragment(size_t n) const
+{
+    auto [i, from] = visible_[n];
+    auto text = rows_[i].text;
+    if (n + 1 < visible_.size() && visible_[n + 1].row == i)
+        text = text.substr(0, visible_[n + 1].byte);
+    return text.substr(from);
 }
 
 size_t diff_view::header(size_t file, size_t hunk, kind type) const
@@ -190,30 +235,37 @@ void diff_view::fold(size_t index, bool closed)
     anchor_ = caret_ = {};
     filter();
     const auto top = visible_position(index) * height_;
-    if (top < y_) scroll(x_, top);
+    scroll(x_, std::min(top, y_));
 }
 
-size_t diff_view::visible_position(size_t index) const
+size_t diff_view::visible_position(size_t index, size_t byte) const
 {
-    return size_t(std::lower_bound(visible_.begin(), visible_.end(), index) - visible_.begin());
+    const position target{index, byte};
+    auto it = std::lower_bound(visible_.begin(), visible_.end(), target);
+    // A match can start partway through a wrapped line.
+    if (byte && it != visible_.begin() && (it == visible_.end() || *it != target)) --it;
+    return size_t(it - visible_.begin());
 }
 
 void diff_view::follow_scroll()
 {
     if (visible_.empty()) return;
     const float pos = visible_position(current_) * height_ - y_;
-    if (pos < 0 || pos >= size_.h) current_ = hit(height_ + 1);
+    if (pos < 0 || pos >= size_.h) current_ = visible_[hit(height_ + 1)].row;
 }
 
-void diff_view::show(size_t index)
+void diff_view::show(size_t index, size_t byte)
 {
     const auto& r = rows_[index];
     auto& f = model_.files[r.file];
-    f.folded = false;
-    if (r.hunk < f.hunks.size()) f.hunks[r.hunk].folded = false;
+    if (f.folded || (r.hunk < f.hunks.size() && f.hunks[r.hunk].folded))
+    {
+        f.folded = false;
+        if (r.hunk < f.hunks.size()) f.hunks[r.hunk].folded = false;
+        filter();
+    }
     current_ = index;
-    filter();
-    auto n = visible_position(index);
+    auto n = visible_position(index, byte);
     scroll(0, (float(n) - (r.type == kind::file ? 0 : 2)) * height_);
 }
 
@@ -308,6 +360,7 @@ float diff_view::max_y() const
 }
 float diff_view::max_x() const
 {
+    if (wrap_) return 0;
     return std::max(0.f, (width_ + gutter_ + 3) * cell_ - size_.w);
 }
 void diff_view::scroll(float x, float y)
@@ -345,9 +398,11 @@ void diff_view::paint(rap::painter& p, rap::size_f sz)
         del_mark{{255, 183, 186}, {129, 54, 64}};
     rap::text_style mono{.fg = role::text, .monospace = true};
     const auto font = p.measure("0", mono);
+    bool resized = size_.w != sz.w || cell_ != std::max(1.f, font.w);
     size_ = sz;
     height_ = std::ceil(font.h) + 7;
     cell_ = std::max(1.f, font.w);
+    if (resized) reflow();
     y_ = std::min(y_, max_y());
     x_ = std::min(x_, max_x());
     auto fill = [&](float x, float y, float w, rap::paint color)
@@ -362,9 +417,18 @@ void diff_view::paint(rap::painter& p, rap::size_f sz)
     p.rect({0, 0, sz.w, sz.h}, 0, role::base, {});
     if (visible_.empty()) return;
     auto [start, end] = std::minmax(anchor_, caret_);
-    auto draw = [&](size_t index, float y)
+    auto draw = [&](size_t n, float y)
     {
+        auto [index, from] = visible_[n];
         const auto& r = rows_[index];
+        auto part = fragment(n);
+        auto block = [&](float x, size_t a, size_t b, rap::paint c)
+        {
+            auto column = [&](size_t at)
+            { return cell_ * columns(part.substr(0, at > from ? at - from : 0)); };
+            float left = column(a);
+            fill(x + left, y, column(b) - left, c);
+        };
         const auto& f = model_.files[r.file];
         if (r.type == kind::file || r.type == kind::hunk)
         {
@@ -372,13 +436,16 @@ void diff_view::paint(rap::painter& p, rap::size_f sz)
             bool closed = file ? f.folded : f.hunks[r.hunk].folded;
             fill(0, y, sz.w, role::base);
             fill(0, y, sz.w, file ? role::window : role::alternate_base);
-            p.rect({0, y + height_ - 1, sz.w, 1}, 0, role::divider, {});
-            if (index == current_) fill(0, y, 3, cyan);
-            float cy = y + height_ / 2;
-            std::vector<rap::point_f> arrow =
-                closed ? std::vector<rap::point_f>{{11, cy - 5}, {17, cy}, {11, cy + 5}}
-                       : std::vector<rap::point_f>{{9, cy - 3}, {19, cy - 3}, {14, cy + 3}};
-            p.polygon(arrow, file ? rap::paint(role::window_text) : rap::paint(cyan), {});
+            if (from + part.size() == r.text.size())
+                p.rect({0, y + height_ - 1, sz.w, 1}, 0, role::divider, {});
+            if (!from)
+            {
+                float cy = y + height_ / 2;
+                std::vector<rap::point_f> arrow =
+                    closed ? std::vector<rap::point_f>{{11, cy - 5}, {17, cy}, {11, cy + 5}}
+                           : std::vector<rap::point_f>{{9, cy - 3}, {19, cy - 3}, {14, cy + 3}};
+                p.polygon(arrow, file ? rap::paint(role::window_text) : rap::paint(cyan), {});
+            }
             float right = sz.w - 15;
             if (file)
             {
@@ -401,13 +468,9 @@ void diff_view::paint(rap::painter& p, rap::size_f sz)
             p.push_clip({26, y, std::max(0.f, right - 26), height_});
             float origin = 26 - (file ? 0 : x_);
             if (start.row == index && end.row == index && start != end)
-            {
-                float a = cell_ * columns(r.text.substr(0, start.byte));
-                float b = cell_ * columns(r.text.substr(0, end.byte));
-                fill(origin + a, y, b - a, rap::color{58, 145, 245, 105});
-            }
-            text(origin, y, std::string(r.text),
-                 file ? rap::paint(role::window_text) : rap::paint(cyan), file);
+                block(origin, start.byte, end.byte, rap::color{58, 145, 245, 105});
+            text(origin, y, display(part), file ? rap::paint(role::window_text) : rap::paint(cyan),
+                 file);
             p.pop_clip();
             return;
         }
@@ -435,30 +498,25 @@ void diff_view::paint(rap::painter& p, rap::size_f sz)
         {
             auto number = [&](int n, float x)
             {
-                if (!n) return;
+                if (from || !n) return;
                 auto s = std::to_string(n);
                 text(x - cell_ * s.size(), y, s, role::neutral);
             };
             number(r.old_line, (gutter_ - 3) * cell_ / 2 - cell_);
             number(r.new_line, left - 3 * cell_);
             fill(left - 2.5f * cell_, y, 1, role::divider);
-            if (plus || minus)
+            if (!from && (plus || minus))
                 text(left - 1.9f * cell_, y, plus ? "+" : "-",
                      plus ? role::positive : role::negative, true);
         }
         p.push_clip({left, y, std::max(0.f, sz.w - left), height_});
-        float x = left - x_;
-        auto block = [&](size_t a, size_t b, rap::paint c)
-        {
-            float l = x + cell_ * columns(r.text.substr(0, a));
-            float right = x + cell_ * columns(r.text.substr(0, b));
-            fill(l, y, right - l, c);
-        };
-        if (r.mark_end > r.mark_begin) block(r.mark_begin, r.mark_end, plus ? add_mark : del_mark);
+        float x = left - (r.type == kind::message ? 0 : x_);
+        if (r.mark_end > r.mark_begin)
+            block(x, r.mark_begin, r.mark_end, plus ? add_mark : del_mark);
         if (index >= start.row && index <= end.row && start != end)
-            block(index == start.row ? start.byte : 0, index == end.row ? end.byte : r.text.size(),
-                  rap::color{58, 145, 245, 105});
-        text(x, y, display(r.text), r.type == kind::message ? role::neutral : role::text);
+            block(x, index == start.row ? start.byte : 0,
+                  index == end.row ? end.byte : r.text.size(), rap::color{58, 145, 245, 105});
+        text(x, y, display(part), r.type == kind::message ? role::neutral : role::text);
         p.pop_clip();
     };
     auto pinned = pinned_header();
@@ -474,7 +532,7 @@ void diff_view::paint(rap::painter& p, rap::size_f sz)
         p.push_clip({0, top, sz.w, sz.h - top});
         const size_t first = size_t(y_ / height_) + (pinned ? 1 : 0);
         for (size_t n = first; n < visible_.size() && n * height_ - y_ < sz.h; ++n)
-            draw(visible_[n], n * height_ - std::round(y_));
+            draw(n, n * height_ - std::round(y_));
         p.pop_clip();
     }
     for (bool vertical : {true, false})
@@ -492,12 +550,12 @@ void diff_view::paint(rap::painter& p, rap::size_f sz)
 std::optional<diff_view::pinned_file> diff_view::pinned_header() const
 {
     const size_t first = size_t(y_ / height_);
-    if (first < model_.preamble.size() || first >= visible_.size()) return {};
+    if (first >= visible_.size() || visible_[first].row < model_.preamble.size()) return {};
     // The next file pushes the pinned heading up as soon as they touch.
     float bottom = height_;
-    if (first + 1 < visible_.size() && rows_[visible_[first + 1]].type == kind::file)
+    if (first + 1 < visible_.size() && rows_[visible_[first + 1].row].type == kind::file)
         bottom = (first + 1) * height_ - std::round(y_);
-    return pinned_file{files_[rows_[visible_[first]].file], bottom};
+    return pinned_file{visible_position(files_[rows_[visible_[first].row].file]), bottom};
 }
 
 size_t diff_view::hit(float y) const
@@ -505,7 +563,7 @@ size_t diff_view::hit(float y) const
     if (y < height_)
         if (auto pinned = pinned_header(); pinned && y < pinned->bottom) return pinned->index;
     auto n = size_t(std::max(0.f, (y + std::round(y_)) / height_));
-    return visible_[std::min(n, visible_.size() - 1)];
+    return std::min(n, visible_.size() - 1);
 }
 
 bool diff_view::pointer(const rap::pointer_event& e)
@@ -580,7 +638,8 @@ bool diff_view::pointer(const rap::pointer_event& e)
         canvas->invalidate();
         return true;
     }
-    auto index = hit(y);
+    auto n = hit(y);
+    auto [index, from] = visible_[n];
     auto& r = rows_[index];
     bool button = r.type == kind::file || r.type == kind::hunk || r.type == kind::gap;
     if (e.type == type::move && drag_ == drag::none)
@@ -622,7 +681,8 @@ bool diff_view::pointer(const rap::pointer_event& e)
         drag_ = drag::text;
     }
     if (drag_ != drag::text) return false;
-    size_t byte = byte_at(r.text, int(std::round((x + x_ - text_left(r)) / cell_)));
+    float dx = r.type == kind::message ? 0 : x_;
+    size_t byte = from + byte_at(fragment(n), int(std::round((x + dx - text_left(r)) / cell_)));
     caret_ = {index, byte};
     if (e.type == type::press)
     {
@@ -645,8 +705,9 @@ std::string diff_view::selection() const
     auto [a, b] = std::minmax(anchor_, caret_);
     std::string out;
     bool first = true;
-    for (size_t i : visible_)
+    for (auto [i, from_byte] : visible_)
     {
+        if (from_byte) continue;
         if (i > b.row) break;
         if (i < a.row || rows_[i].type == kind::gap) continue;
         if (!first) out += '\n';
@@ -681,13 +742,14 @@ std::string diff_view::find(const std::string& query, bool match_case, int direc
         return query.empty() ? std::string() : _("Not found");
     }
     auto m = matches_[match_];
-    show(m.row);
+    show(m.row, m.byte);
     anchor_ = m;
     caret_ = {m.row, m.byte + query.size()};
     auto& r = rows_[m.row];
-    scroll(
-        std::max(0.f, columns(r.text.substr(0, caret_.byte)) * cell_ + text_left(r) + 30 - size_.w),
-        y_);
+    if (!wrap_ && r.type != kind::message && r.type != kind::file)
+        scroll(std::max(0.f, columns(r.text.substr(0, caret_.byte)) * cell_ + text_left(r) + 30 -
+                                 size_.w),
+               y_);
     return rap::i18n::format(_("{0} of {1}"), match_ + 1, matches_.size());
 }
 
