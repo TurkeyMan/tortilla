@@ -341,7 +341,7 @@ private:
                         else if (!blank)
                             s->view_.refilter(std::move(model));
                         s->toolbar_->set_visible(!s->view_.empty() || blank);
-                        s->ignore_->set_visible(can_ignore);
+                        s->can_ignore_ = can_ignore;
                         s->display(!refresh);
                     });
             })
@@ -354,7 +354,7 @@ private:
         const bool review = structured();
         sections_->set_visible(review);
         wrap_->set_visible(review);
-        ignore_->set_enabled(!raw_->checked());
+        ignore_->set_visible(can_ignore_ && !raw_->checked());
         text_->set_visible(!review);
         view_.canvas->set_visible(review);
         if (!review)
@@ -533,7 +533,7 @@ private:
     std::shared_ptr<git_canceller> pending_;
     rap::widget *toolbar_ = nullptr, *sections_ = nullptr;
     rap::check *wrap_ = nullptr, *ignore_ = nullptr, *raw_ = nullptr;
-    bool blank_ = false;
+    bool blank_ = false, can_ignore_ = false;
     std::function<void()> on_closed_;
     std::function<void(rap::window*)> save_;
     std::unique_ptr<rap::window> window_;
