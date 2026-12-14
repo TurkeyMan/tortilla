@@ -1,5 +1,6 @@
 #include "diff_tests.h"
 
+#include "git/command.h"
 #include "git/diff_model.h"
 #include "git/patch_text.h"
 #include "test_support.h"
@@ -188,6 +189,46 @@ void run_diff_tests(rap::ui& ui, const std::string& scratch)
               binary.files[0].hunks.empty() && !binary.files[1].hunks.empty() &&
               !binary.files[0].metadata.empty(),
           "diff: retain binary file notices");
+    // The platform decoder is optional on a headless Linux runner.
+    const auto& small = k_icon_layers.front();
+    const auto& large = k_icon_layers.back();
+    const std::string name = "test icon.png";
+    auto image = rap::sys::path_from_utf8(dir + "/" + name);
+    auto write = [&](std::span<const uint8_t> bytes)
+    {
+        std::ofstream(image, std::ios::binary)
+            .write(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+    };
+    git_canceller task;
+    write(small.icon);
+    git({"add", name});
+    auto added = parse_diff(git({"diff", "--cached", "--", name}));
+    check(added.files.size() == 1 && added.files[0].name == name && !added.files[0].new_id.empty(),
+          "diff: keep binary object ids for a path with spaces");
+    if (rap::sys::decode_image(small.icon))
+    {
+        load_diff_images(added, dir, task);
+        check(added.images.size() == 1 && !added.images[0].before.width &&
+                  added.images[0].after.width == small.size,
+              "diff: added image has only an after");
+        write(large.icon);
+        auto patch = git({"diff", "--", name});
+        auto unstaged = parse_diff(patch);
+        load_diff_images(unstaged, dir, task);
+        check(unstaged.images.size() == 1 && unstaged.images[0].before.width == small.size &&
+                  unstaged.images[0].after.width == large.size,
+              "diff: compare index and worktree images");
+        write(small.body);
+        auto stale = parse_diff(patch);
+        load_diff_images(stale, dir, task);
+        check(stale.images.empty(), "diff: never substitute a different working tree image");
+        std::filesystem::remove(image);
+        auto removed = parse_diff(git({"diff", "--", name}));
+        load_diff_images(removed, dir, task);
+        check(removed.images.size() == 1 && removed.images[0].before.width == small.size &&
+                  !removed.images[0].after.width,
+              "diff: deleted image has only a before");
+    }
     check(parse_diff("diff --cc foo\n@@@\n").files.empty() &&
               parse_diff("diff --git a/a b/a\n@@ broken\n").files.empty(),
           "diff: combined and malformed patches use the text viewer");

@@ -1,5 +1,7 @@
 #include "diff_model.h"
 
+#include "git/command.h"
+#include "git/diff_tool.h"
 #include "git/repo.h"
 #include "util/strings.h"
 
@@ -94,11 +96,17 @@ diff_model parse_diff(std::string_view patch)
         auto names = take_line(part).substr(sizeof("diff --git ") - 1);
         auto& file = result.files.emplace_back();
         bool binary = false;
+        std::string_view ids;
         while (!part.empty() && !part.starts_with("@@ "))
         {
             auto line = take_line(part);
-            if (line.starts_with("index ") || line.starts_with("--- ") || line.starts_with("+++ "))
+            if (line.starts_with("index "))
+            {
+                ids = line.substr(6);
+                ids = ids.substr(0, ids.find(' '));
                 continue;
+            }
+            if (line.starts_with("--- ") || line.starts_with("+++ ")) continue;
             if (line == "GIT binary patch") return {};
             binary |= line.starts_with("Binary files ");
             file.metadata.push_back({0, 0, std::string(line)});
@@ -112,6 +120,11 @@ diff_model parse_diff(std::string_view patch)
                 names.substr(2, mid - 2) == names.substr(mid + 3))
                 names.remove_prefix(mid + 3);
             file.name = names;
+            if (auto dots = ids.find(".."); dots != ids.npos)
+            {
+                file.old_id = ids.substr(0, dots);
+                file.new_id = ids.substr(dots + 2);
+            }
             continue;
         }
         git_diff* raw = nullptr;
@@ -166,6 +179,82 @@ diff_model parse_diff(std::string_view patch)
                 {old_end, new_end, file.old_id.empty() || d->status == GIT_DELTA_DELETED ? 0 : -1});
     }
     return result;
+}
+
+namespace
+{
+constexpr size_t max_image_bytes = 16 << 20;
+
+std::optional<rap::sys::decoded_image> read_image(git_odb* db, const std::string& id,
+                                                  const std::filesystem::path& path)
+{
+    git_oid prefix, oid;
+    if (id.size() < GIT_OID_MINPREFIXLEN || id.size() > GIT_OID_HEXSZ ||
+        git_oid_fromstrn(&prefix, id.data(), id.size()) != 0)
+        return {};
+    if (git_oid_is_zero(&prefix)) return rap::sys::decoded_image{};  // added or deleted
+    if (db && git_odb_exists_prefix(&oid, db, &prefix, id.size()) == 0)
+    {
+        size_t size;
+        git_object_t type;
+        if (git_odb_read_header(&size, &type, db, &oid) != 0 || type != GIT_OBJECT_BLOB ||
+            size > max_image_bytes)
+            return {};
+        git_odb_object* raw = nullptr;
+        if (git_odb_read(&raw, db, &oid) != 0) return {};
+        std::unique_ptr<git_odb_object, decltype(&git_odb_object_free)> blob(raw,
+                                                                             git_odb_object_free);
+        return rap::sys::decode_image(
+            {static_cast<const uint8_t*>(git_odb_object_data(raw)), size});
+    }
+    // Unstaged and --no-index blobs may not be in the object database.
+    // Only show the file if its bytes still match the patch.
+    std::error_code ec;
+    if (path.empty() || !std::filesystem::is_regular_file(path, ec)) return {};
+    auto size = std::filesystem::file_size(path, ec);
+    if (ec || size > max_image_bytes) return {};
+    std::vector<uint8_t> bytes(size);
+    std::ifstream stream(path, std::ios::binary);
+    if (!stream.read(reinterpret_cast<char*>(bytes.data()), bytes.size()) ||
+        git_odb_hash(&oid, bytes.data(), bytes.size(), GIT_OBJECT_BLOB) != 0 ||
+        git_oid_ncmp(&oid, &prefix, id.size()) != 0)
+        return {};
+    return rap::sys::decode_image(bytes);
+}
+}  // namespace
+
+void load_diff_images(diff_model& model, const std::string& dir, const git_canceller& task,
+                      const std::string& old_path, const std::string& new_path)
+{
+    auto candidate = [](const diff_file& f) { return !f.new_id.empty() && is_image_path(f.name); };
+    if (std::none_of(model.files.begin(), model.files.end(), candidate)) return;
+    auto r = repo::open(dir);
+    git_odb* raw = nullptr;
+    if (r) git_repository_odb(&raw, r->raw());
+    std::unique_ptr<git_odb, decltype(&git_odb_free)> db(raw, git_odb_free);
+    size_t budget = 64 << 20;
+    for (size_t i = 0; i < model.files.size(); ++i)
+    {
+        if (task.cancelled() || !budget) break;
+        const auto& f = model.files[i];
+        if (!candidate(f)) continue;
+        auto path = rap::sys::path_from_utf8(new_path);
+        if (path.empty() && r && !r->workdir().empty())
+        {
+            auto relative = rap::sys::path_from_utf8(f.name);
+            if (!relative.has_root_path() && relative == relative.lexically_normal() &&
+                !f.name.starts_with("../"))
+                path = rap::sys::path_from_utf8(r->workdir()) / relative;
+        }
+        auto before = read_image(db.get(), f.old_id, rap::sys::path_from_utf8(old_path));
+        if (!before || task.cancelled()) continue;
+        auto after = read_image(db.get(), f.new_id, path);
+        if (!after) continue;
+        auto bytes = before->pixels.size() + after->pixels.size();
+        if (bytes > budget) break;
+        budget -= bytes;
+        if (bytes) model.images.push_back({i, std::move(*before), std::move(*after)});
+    }
 }
 
 void diff_gap::reveal(int lines, bool from_bottom)

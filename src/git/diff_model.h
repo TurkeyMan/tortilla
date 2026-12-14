@@ -1,5 +1,7 @@
 #pragma once
 
+#include <rapport/sys.h>
+
 #include <optional>
 #include <string>
 #include <string_view>
@@ -39,7 +41,7 @@ struct diff_gap
 
 struct diff_file
 {
-    std::string name, old_id;
+    std::string name, old_id, new_id;
     std::vector<diff_line> metadata;
     std::vector<diff_hunk> hunks;
     std::vector<diff_gap> gaps;
@@ -50,14 +52,26 @@ struct diff_file
     bool set_context(std::vector<std::string> old_lines);
 };
 
+struct diff_image
+{
+    size_t file;
+    rap::sys::decoded_image before, after;
+};
+
 struct diff_model
 {
     std::vector<diff_line> preamble;
     std::vector<diff_file> files;
+    std::vector<diff_image> images;
 };
 
 // An empty model asks the viewer to keep showing Git's original text.
 diff_model parse_diff(std::string_view patch);
+
+// Decode on the patch worker. A missing or unsupported image keeps Git's notice.
+class git_canceller;
+void load_diff_images(diff_model&, const std::string& dir, const git_canceller&,
+                      const std::string& old_path = {}, const std::string& new_path = {});
 
 // Unchanged lines come from the old blob named by the patch itself, even
 // when HEAD or the working tree has since moved. For --no-index only, the
