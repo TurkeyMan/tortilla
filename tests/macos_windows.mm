@@ -16,6 +16,20 @@
 
 namespace
 {
+// The three tool pickers share a column, even though their labels differ.
+bool aligned_pickers(NSView* view, CGFloat x, int& count)
+{
+    if ([view isKindOfClass:NSPopUpButton.class])
+    {
+        ++count;
+        return NSMinX([view convertRect:view.bounds toView:nil]) == x &&
+               NSHeight(view.bounds) >= view.intrinsicContentSize.height;
+    }
+    for (NSView* child in view.subviews)
+        if (!aligned_pickers(child, x, count)) return false;
+    return true;
+}
+
 bool reorder_and_add(NSTableView* table, const std::filesystem::path& scratch)
 {
     auto* source = table.dataSource;
@@ -165,6 +179,9 @@ int main(int argc, char** argv)
                     {
                         auto* choice = find_view<NSPopUpButton>(root, NSPopUpButton.class);
                         auto* grid = find_view<NSGridView>(root, NSGridView.class);
+                        int count = 0;
+                        auto x = NSMinX([choice convertRect:choice.bounds toView:nil]);
+                        if (!aligned_pickers(root, x, count) || count != 3) return ui.quit(22);
                         auto* row = [grid rowAtIndex:1];
                         if (!row.hidden) return ui.quit(17);
                         [choice selectItemWithTitle:@"Custom..."];
