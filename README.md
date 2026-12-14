@@ -94,11 +94,24 @@ or [get direct image links](docs/SCREENSHOTS.md).
   after the name in the list), Nemo, Caja and Dolphin. Thunar and PCManFM
   give extensions no way to badge icons.
 
-There's no macOS version.
+- **macOS** (AppKit preview, Apple silicon, macOS 27 or later).
+  Choose **Open repository** to browse the revision graph, filter history
+  and inspect the files changed by a commit. Use the **+** button to open
+  another tab. The preview also supports working tree status, diffs,
+  Add, Revert, Commit, the repository and reference browsers, and Settings.
+  Choose **Clone** to start from a remote. You can fetch, pull and push,
+  create branches and tags, switch branches, merge and abort a merge.
+  Git and SSH can prompt for credentials in the app.
+  Drag commits to change their order in an interactive rebase, or drag
+  commits from the log into the rebase list. Use **Resolve** to mark
+  conflicts resolved after editing the files.
+  The optional [Finder extension](#finder-integration) adds context menus,
+  a toolbar button and status badges.
+  See [Building on macOS](#macos).
 
 ## Installing
 
-**[Download Tortilla for Windows or Linux](https://github.com/TurkeyMan/tortilla/releases/latest)**
+**[Download Tortilla for Windows, Linux or macOS](https://github.com/TurkeyMan/tortilla/releases/latest)**
 
 Tortilla's first release is [0.1.0-alpha](https://github.com/TurkeyMan/tortilla/releases/tag/v0.1.0-alpha).
 Under **Assets**, choose the file for your system and processor
@@ -107,6 +120,7 @@ Under **Assets**, choose the file for your system and processor
 | System | Download | How to install |
 | --- | --- | --- |
 | Windows | `-setup.exe` | Run the installer. A ZIP archive is also available. |
+| macOS on Apple silicon | `.pkg` | Run the installer to add Tortilla to Applications. |
 | Debian or Ubuntu | `.deb` | `sudo apt install ./tortilla-*.deb` |
 | Fedora | `.rpm` | `sudo dnf install ./tortilla-*.rpm` |
 | Arch Linux | `.pkg.tar.zst` | `sudo pacman -U tortilla-*.pkg.tar.zst` |
@@ -114,6 +128,9 @@ Under **Assets**, choose the file for your system and processor
 **Windows** requires [Git for Windows](https://git-scm.com). The Tortilla
 installer adds the context menu for all users and asks to restart Explorer
 so the icon badges appear straight away.
+
+**macOS** uses AppKit. The preview package includes libgit2. The installer is unsigned
+and the app is ad hoc signed, so macOS may block installation.
 
 **Linux** packages include all supported desktop toolkits and file manager
 integrations. Run the command above from your download directory, then
@@ -199,6 +216,12 @@ or welcome window and choose **Follow system**, **Light** or **Dark**.
 
 When dragging commits onto another branch, hold Option to copy them.
 To use an external merge tool, choose it in **Settings > Diff Viewer**.
+
+The `xcode-27` job builds the Apple silicon app with the pinned static
+libgit2, runs the tests and creates an installer with `pkgbuild`. To run
+the same steps locally, use `.github/ci/build-macos.sh` followed by
+`.github/ci/package-macos.sh`. A `v*` tag publishes the installer alongside
+the Windows and Linux downloads.
 
 #### Finder integration
 
