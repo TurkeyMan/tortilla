@@ -1,19 +1,25 @@
-# Tortilla
-A native, fast git client that lives in your file manager.
+<h1 align="center"><a href="https://tortillagit.org/">Tortilla</a></h1>
+
+<p align="center">A fast, native Git client that lives in your file manager.</p>
 
 <p align="center">
-  <img src="data/icons/hicolor/256x256/apps/tortilla.png" width="256" alt="Tortilla's mascot: a turtle with a taco for a shell">
+  <a href="https://tortillagit.org/"><img src="data/icons/hicolor/256x256/apps/tortilla.png" width="256" alt="Visit the Tortilla website"></a>
 </p>
 
-Tortilla is git where you already are. Right-click a file or folder in
-Windows Explorer, or in Nautilus, Dolphin, Nemo, Caja, Thunar or PCManFM on
-Linux, and commit, diff, blame or open its history from there. Behind that
-menu is a complete history client: a commit graph that scrolls through years
-of history without a stutter, interactive rebase, blame, bisect, worktrees and
-the rest. And it knows your forge: pull requests and their CI results sit on
-your branches, from GitHub, GitLab, Gitea and Forgejo, and you can create,
-merge and close them without leaving the log. We think that makes it the most
-capable file-manager-integrated git client on any platform.
+<p align="center">
+  <strong><a href="https://tortillagit.org/">tortillagit.org</a></strong> ·
+  <strong><a href="https://github.com/TurkeyMan/tortilla/releases/latest">Download Tortilla</a></strong> ·
+  <a href="#installing">Installation guide</a>
+</p>
+
+Right-click a file or folder in Windows Explorer or your Linux file manager
+to commit changes, compare revisions, run blame or browse its history.
+Open the log to explore the commit graph, rebase interactively or track down
+a regression with bisect.
+
+Pull requests and CI results from GitHub, GitLab, Gitea and Forgejo appear
+right on the branches in the graph. You can create, merge and close pull
+requests without leaving the log.
 
 ![The log window: the commit graph with branch and tag labels, the commit's details and its changed files](docs/screenshot.png)
 
@@ -75,11 +81,11 @@ capable file-manager-integrated git client on any platform.
 
 See [CHANGELOG.md](CHANGELOG.md) for the full list. More screenshots, of the
 pull request marks, Create Pull Request and Accounts on GTK 4 and Qt 6, are on
-[tortillagit.org](https://tortillagit.org).
+[tortillagit.org](https://tortillagit.org/#screenshots).
 
 ## Platforms
 
-- **Windows** 10 and 11, x86_64: Win32 throughout, Explorer's context menu and
+- **Windows** 10 and 11, x86_64 and arm64: Win32 throughout, Explorer's context menu and
   icon badges. Tortilla runs git itself, so
   [Git for Windows](https://git-scm.com) needs to be installed.
 - **Linux**, x86_64 and arm64: GTK 4, GTK 3 or Qt 6, whichever matches your
@@ -93,23 +99,31 @@ There's no macOS version.
 
 ## Installing
 
-Download the one file for your system from the latest
-[GitHub release](https://github.com/TurkeyMan/tortilla/releases/latest), for
-x86_64 or arm64. Every
-[CI run](https://github.com/TurkeyMan/tortilla/actions/workflows/build.yml)
-also builds the same files as artifacts, or you can build from source (below).
+**[Download Tortilla for Windows or Linux](https://github.com/TurkeyMan/tortilla/releases/latest)**
 
-On Windows, run the installer (`-x86_64-setup.exe`, or `-arm64-setup.exe` on an
-ARM PC). It adds Tortilla to Explorer's context menu for every user, and
-restarts Explorer (after asking) so the badges show straight away.
+Tortilla's first release is [0.1.0-alpha](https://github.com/TurkeyMan/tortilla/releases/tag/v0.1.0-alpha).
+Under **Assets**, choose the file for your system and processor
+(`x86_64` for Intel or AMD, `arm64` for 64-bit ARM).
 
-On Linux, there is one package for each of Debian and Ubuntu (.deb), Fedora
-(.rpm) and Arch (.pkg.tar.zst): `sudo apt install ./tortilla-*.deb`,
-`sudo dnf install ./tortilla-*.rpm` or `sudo pacman -U tortilla-*.pkg.tar.zst`.
-It has everything: every user interface (it uses the one that matches your
-desktop) and the context menu of Nautilus, Nemo, Caja, Thunar, Dolphin,
-PCManFM-Qt and PCManFM. Restart your file manager for the menu to appear. On
-Arch you can also build it from a checkout: `cd packaging/arch && makepkg -si`.
+| System | Download | How to install |
+| --- | --- | --- |
+| Windows | `-setup.exe` | Run the installer. A ZIP archive is also available. |
+| Debian or Ubuntu | `.deb` | `sudo apt install ./tortilla-*.deb` |
+| Fedora | `.rpm` | `sudo dnf install ./tortilla-*.rpm` |
+| Arch Linux | `.pkg.tar.zst` | `sudo pacman -U tortilla-*.pkg.tar.zst` |
+
+**Windows** requires [Git for Windows](https://git-scm.com). The Tortilla
+installer adds the context menu for all users and asks to restart Explorer
+so the icon badges appear straight away.
+
+**Linux** packages include all supported desktop toolkits and file manager
+integrations. Run the command above from your download directory, then
+restart your file manager to see the menu.
+
+<details>
+<summary>Linux packaging and file manager details</summary>
+
+On Arch you can also build it from a checkout: `cd packaging/arch && makepkg -si`.
 A package repository can have the split packages instead (a package per user
 interface, file manager and backend): configure with
 `-DTORTILLA_PACKAGE_SPLIT=ON`.
@@ -123,6 +137,12 @@ chooses other top-level or hidden entries, Tortilla writes your own copy to
 `~/.local/share/file-manager/actions/tortilla-user*.desktop` (and removes it
 when the choices go back to the defaults); restart PCManFM-Qt to see the
 change. Uninstalling leaves that copy behind; delete those files by hand.
+
+</details>
+
+For development builds, download the artifacts from a
+[CI run](https://github.com/TurkeyMan/tortilla/actions/workflows/build.yml)
+or [build from source](#building).
 
 ## Running
 
