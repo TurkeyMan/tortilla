@@ -94,13 +94,13 @@ or [get direct image links](docs/SCREENSHOTS.md).
   after the name in the list), Nemo, Caja and Dolphin. Thunar and PCManFM
   give extensions no way to badge icons.
 
-- **macOS** (experimental local build, tested on Apple silicon with macOS 27).
+- **macOS** (experimental, Apple silicon, macOS 26 or later).
   The Qt 6 app opens repositories from its welcome window or the command line.
   Finder context menus and badges are unavailable. See [Building on macOS](#macos).
 
 ## Installing
 
-**[Download Tortilla for Windows or Linux](https://github.com/TurkeyMan/tortilla/releases/latest)**
+**[Download Tortilla for Windows, Linux or macOS](https://github.com/TurkeyMan/tortilla/releases/latest)**
 
 Tortilla's first release is [0.1.0-alpha](https://github.com/TurkeyMan/tortilla/releases/tag/v0.1.0-alpha).
 Under **Assets**, choose the file for your system and processor
@@ -109,6 +109,7 @@ Under **Assets**, choose the file for your system and processor
 | System | Download | How to install |
 | --- | --- | --- |
 | Windows | `-setup.exe` | Run the installer. A ZIP archive is also available. |
+| macOS on Apple silicon | `.pkg` | Run the installer to add Tortilla to Applications. |
 | Debian or Ubuntu | `.deb` | `sudo apt install ./tortilla-*.deb` |
 | Fedora | `.rpm` | `sudo dnf install ./tortilla-*.rpm` |
 | Arch Linux | `.pkg.tar.zst` | `sudo pacman -U tortilla-*.pkg.tar.zst` |
@@ -116,6 +117,9 @@ Under **Assets**, choose the file for your system and processor
 **Windows** requires [Git for Windows](https://git-scm.com). The Tortilla
 installer adds the context menu for all users and asks to restart Explorer
 so the icon badges appear straight away.
+
+**macOS** requires Git. Qt and libgit2 are included. The installer is unsigned
+and the app is ad hoc signed, so macOS may block installation.
 
 **Linux** packages include all supported desktop toolkits and file manager
 integrations. Run the command above from your download directory, then
@@ -182,6 +186,14 @@ open build/bin/Tortilla.app
 Run `build/bin/tortilla log /path/to/repo` to open a specific repository.
 The app is signed locally and uses Homebrew's Qt and libgit2 at runtime.
 You can copy it to `~/Applications` on the build machine.
+
+CI builds the Apple silicon installer in one Linux arm64 job using
+[OSXCross](https://github.com/tpoechtrager/osxcross) and its open SDK.
+The declarations in `.github/ci/osxcross` cover the Apple APIs Rapport uses
+that the open SDK omits. The job bundles the macOS Qt frameworks, links
+libgit2 statically, then expands the package to check its architecture and
+dependencies. A `v*` tag publishes `tortilla-<version>-macos-arm64.pkg`
+alongside the Windows and Linux downloads.
 
 ### Windows
 
