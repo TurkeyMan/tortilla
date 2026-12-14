@@ -94,7 +94,9 @@ or [get direct image links](docs/SCREENSHOTS.md).
   after the name in the list), Nemo, Caja and Dolphin. Thunar and PCManFM
   give extensions no way to badge icons.
 
-There's no macOS version.
+- **macOS** (experimental local build, tested on Apple silicon with macOS 27).
+  The Qt 6 app opens repositories from its welcome window or the command line.
+  Finder context menus and badges are unavailable. See [Building on macOS](#macos).
 
 ## Installing
 
@@ -163,6 +165,24 @@ menu for just you, without installing; `--unregister-shell` removes it.
 `src/main.cpp` lists every command.
 
 ## Building
+
+### macOS
+
+Use Xcode with the macOS 27 SDK (for `pipe2`) and Homebrew. From this checkout run
+
+```sh
+git submodule update --init --recursive
+brew install cmake ninja pkgconf qtbase libgit2
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_CXX_COMPILER=/usr/bin/clang++ -DCMAKE_PREFIX_PATH="$(brew --prefix qtbase)"
+cmake --build build --target tortilla -j 6
+open build/bin/Tortilla.app
+```
+
+Run `build/bin/tortilla log /path/to/repo` to open a specific repository.
+The app is signed locally and uses Homebrew's Qt and libgit2 at runtime.
+You can copy it to `~/Applications` on the build machine. CMake applies the
+Rapport changes in the build directory and leaves the submodule untouched.
 
 ### Windows
 
