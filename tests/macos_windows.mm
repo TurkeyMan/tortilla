@@ -229,6 +229,22 @@ int main(int argc, char** argv)
                 auto* text = find_view<NSTextView>(root, NSTextView.class);
                 if (command == "diff")
                 {
+                    auto* raw = button(root, @"Raw patch");
+                    if (!raw || raw.hiddenOrHasHiddenAncestor) return;
+                    for (NSString* title in @[ @"Wrap lines", @"Ignore whitespace" ])
+                    {
+                        auto* option = button(root, title);
+                        bool visible = option && !option.hiddenOrHasHiddenAncestor;
+                        if (visible != (raw.state == NSControlStateValueOff)) return ui.quit(27);
+                    }
+                    if (raw.state == NSControlStateValueOff)
+                    {
+                        auto* view = find_view<NSView>(root, NSClassFromString(@"RAPCanvas"));
+                        if (!view || view.hiddenOrHasHiddenAncestor || view.bounds.size.height < 20)
+                            return ui.quit(26);
+                        [raw performClick:nil];
+                        return;
+                    }
                     if (!text || ![text.string containsString:@"+updated 🥑"]) return;
                     if (!text.enclosingScrollView.hasHorizontalScroller) return ui.quit(6);
                     auto hunk = [text.string rangeOfString:@"@@"];
