@@ -21,8 +21,16 @@ function(tortilla_macos_bundle target)
         MACOSX_BUNDLE_ICON_FILE Tortilla.icns
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
         MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}")
+endfunction()
+
+set(TORTILLA_SIGN_IDENTITY "-" CACHE STRING "macOS signing identity (- for local ad hoc signing)")
+set(icons "${CMAKE_CURRENT_SOURCE_DIR}/data/linux/icons/hicolor")
+file(GLOB TORTILLA_FINDER_ICONS CONFIGURE_DEPENDS "${icons}/32x32/apps/tortilla-menu-*.png"
+     "${icons}/256x256/emblems/tortilla-badge-*.png")
+
+function(tortilla_sign_macos_bundle target)
     add_custom_command(TARGET ${target} POST_BUILD
-        COMMAND /usr/bin/codesign --force --sign - "$<TARGET_BUNDLE_DIR:${target}>"
+        COMMAND /usr/bin/codesign --force --sign "${TORTILLA_SIGN_IDENTITY}" "$<TARGET_BUNDLE_DIR:${target}>"
         COMMAND ${CMAKE_COMMAND} -E create_symlink Tortilla.app/Contents/MacOS/Tortilla
                 "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/tortilla" VERBATIM)
 endfunction()

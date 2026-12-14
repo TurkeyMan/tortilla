@@ -159,6 +159,8 @@ int main(int argc, char** argv)
                         [popup selectItemWithTitle:command == "settings" ? @"Light" : @"Dark"];
                         [popup sendAction:popup.action to:popup.target];
                     }
+                    if (page == 1 && !button(root, @"Finder Extensions...").enabled)
+                        return ui.quit(21);
                     if (page == 2)
                     {
                         auto* choice = find_view<NSPopUpButton>(root, NSPopUpButton.class);

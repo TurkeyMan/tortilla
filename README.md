@@ -12,7 +12,7 @@
   <a href="#installing">Installation guide</a>
 </p>
 
-Right-click a file or folder in Windows Explorer or your Linux file manager
+Right-click a file or folder in Windows Explorer, Finder or your Linux file manager
 to commit changes, compare revisions, run blame or browse its history.
 Open the log to explore the commit graph, rebase interactively or track down
 a regression with bisect.
@@ -199,6 +199,23 @@ or welcome window and choose **Follow system**, **Light** or **Dark**.
 
 When dragging commits onto another branch, hold Option to copy them.
 To use an external merge tool, choose it in **Settings > Diff Viewer**.
+
+#### Finder integration
+
+Open the installed copy of Tortilla. In **Settings > Context Menu**, click
+**Finder Extensions...** and enable Tortilla in System Settings. Open a
+repository's log once to add it to Finder. The extension follows Tortilla's
+20 most recent repositories, including their subfolders.
+
+Right-click a file in Finder and choose **Git Show log** to see its history.
+You can also add Tortilla to the Finder toolbar via **View > Customize Toolbar**.
+Badges mark clean, modified, added and conflicted items. Untracked and
+ignored files have no badge.
+
+Rapport supplies the Finder Sync extension and its private XPC helper.
+Tortilla's shell provider supplies the repository list, Git menus, commands
+and badges. The status cache starts on demand and exits after about
+15 minutes of inactivity. You can quit the main app and keep using Finder.
 
 ### Windows
 

@@ -220,6 +220,7 @@ target_link_libraries(tortilla_app PUBLIC rapport::rapport tortilla_git)
 add_executable(tortilla src/main.cpp)
 target_link_libraries(tortilla PRIVATE rapport::rapport tortilla_app)
 if(APPLE)
+    target_link_libraries(tortilla_app PUBLIC rapport::shell_finder)
     tortilla_macos_bundle(tortilla)
 endif()
 if(WIN32)
@@ -254,6 +255,10 @@ endif()
 rapport_add_shell_extension(tortilla-shell
     NAME "Tortilla" ID org.tortilla.Tortilla
     WINDOWS_CLSID {D73E7C0C-F88B-4DD5-AC56-9AABAB52E4EB}
+    MACOS_BUNDLE tortilla MACOS_SIGN_IDENTITY "${TORTILLA_SIGN_IDENTITY}"
+    MACOS_TOOLBAR_SYMBOL arrow.triangle.branch
+    MACOS_TOOLBAR_TIP "Git commands for this folder or selection"
+    MACOS_RESOURCES ${TORTILLA_FINDER_ICONS}
     SOURCES src/shell/shell_provider.cpp src/cache/channel.cpp src/cache/badge_changes.cpp)
 target_include_directories(tortilla-shell_provider PRIVATE src)
 target_sources(tortilla-shell_provider PRIVATE src/util/settings_recovery.cpp src/util/sha256.cpp)
@@ -274,7 +279,11 @@ add_custom_command(TARGET tortilla-shell-probe POST_BUILD
             $<TARGET_FILE_DIR:tortilla-shell-probe>/menu
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/data/windows/badges
             $<TARGET_FILE_DIR:tortilla-shell-probe>/badges)
-target_link_libraries(tortilla PRIVATE rapport::shell)
+if(APPLE)
+    tortilla_sign_macos_bundle(tortilla)
+else()
+    target_link_libraries(tortilla PRIVATE rapport::shell)
+endif()
 
 # The welcome window's mascot, built in: nothing to install or lose.
 set(TORTILLA_MASCOT_PNG ${CMAKE_CURRENT_SOURCE_DIR}/data/icons/hicolor/256x256/apps/tortilla.png)

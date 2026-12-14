@@ -7,7 +7,7 @@ cmake -S . -B build-ci -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DUSE_HTTPS=OFF -DUSE_SHA256=Builtin -DREGEX_BACKEND=builtin \
     -DRAPPORT_EXAMPLES=ON
 cmake --build build-ci --target tortilla tortilla-welcome-test tortilla-log-test tortilla-windows-test \
-    tortilla-remote-test tortilla-tests tortilla-rebase-tests \
+    tortilla-remote-test tortilla-shell-probe tortilla-tests tortilla-rebase-tests \
     rapport-demo rapport-frame rapport-canvas --parallel "$(sysctl -n hw.ncpu)"
 
 export RAPPORT_NO_ACTIVATE=1
@@ -20,6 +20,19 @@ export GIT_AUTHOR_NAME="Tortilla CI" GIT_COMMITTER_NAME="Tortilla CI"
 export GIT_AUTHOR_EMAIL=ci@tortilla.invalid GIT_COMMITTER_EMAIL=ci@tortilla.invalid
 scratch=$(realpath "$(mktemp -d)")
 trap 'rm -r "$scratch"' EXIT
+# Finder uses the shell provider's roots and badge artwork.
+(
+    export XDG_CONFIG_HOME="$scratch/config"
+    mkdir -p "$XDG_CONFIG_HOME/tortilla"
+    printf 'log.recentRepositories=%s\t%s\n' "$scratch/a repo" "$scratch/another" >"$XDG_CONFIG_HOME/tortilla/settings"
+    build-ci/bin/tortilla-shell-probe --configuration >"$scratch/provider"
+    grep -Fx "directory $scratch/a repo" "$scratch/provider"
+    grep -Fx "directory $scratch/another" "$scratch/provider"
+    for kind in clean added modified conflicted; do
+        grep -Fx "badge $kind tortilla-badge-$kind" "$scratch/provider"
+    done
+)
+
 # A merge at the top, and a file changed only in the oldest commit.
 (
     git init -q -b main "$scratch/history"

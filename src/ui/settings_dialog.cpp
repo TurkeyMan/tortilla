@@ -12,6 +12,9 @@
 #include "shell/fm_actions.h"
 #include "shell/menu_icons.h"
 #include "shell/menu_table.h"
+#ifdef __APPLE__
+#include <rapport/shell.h>
+#endif
 #include "ui/accounts_page.h"
 #include "ui/git_missing.h"
 #include "ui/modal_dialogs.h"
@@ -415,6 +418,9 @@ rap::node context_menu_page(std::shared_ptr<state> st)
                     })
                 .bind(st->menu_shows),
             spacer{},
+#ifdef __APPLE__
+            button{_("Finder Extensions...")}.on_click(rap::shell::show_finder_settings),
+#endif
             button{_("Restore defaults")}.on_click(
                 [weak, selection_changed]
                 {
