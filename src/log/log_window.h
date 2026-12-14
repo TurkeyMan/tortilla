@@ -143,6 +143,7 @@ private:
     // The tab `id` on show: its page, and the window's title, icon and View
     // Patch from it. (The strip has it selected already.)
     void show_tab(const std::string& id);
+    void open_in_tab(const std::string& path);
     rap::document_tab strip_item(const log_tab&) const;
     std::vector<std::unique_ptr<log_tab>>::iterator find(const std::string& id);
     // The window closing: its size and place kept, each tab's settings
@@ -195,7 +196,6 @@ private:
     // window of its own, following the selection and the tabs; whether it's
     // open is kept across runs (log.viewPatch), for every log window alike.
     std::optional<patch_viewer> patch_;
-    unsigned patch_generation_ = 0;  // drops a patch the selection has left
     rap::subscription patch_timer_;
     void update_patch();
     void close_patch(settings_changes* together = nullptr);

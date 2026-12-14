@@ -576,7 +576,7 @@ struct menu_settings
     std::vector<std::string> no_menu;
 };
 
-menu_settings read_settings()
+menu_settings read_settings(std::vector<fs::path>* recent = nullptr)
 {
     menu_settings out;
     // Settings replaces the file by renaming a new one over it: an open that
@@ -596,12 +596,16 @@ menu_settings read_settings()
         else if (key == k_shift_setting) out.where.shift = parse_ids(value);
         else if (key == k_hidden_setting) out.where.hidden = parse_ids(value);
         else if (key == k_hide_outside_setting) out.hide_outside = value == "1";
-        else if (key == k_no_menu_setting)
+        else if (key == k_no_menu_setting || (recent && key == "log.recentRepositories"))
             for (size_t at = 0; at <= value.size();)
             {
                 size_t tab = value.find('\t', at);
                 if (tab == std::string::npos) tab = value.size();
-                if (tab > at) out.no_menu.push_back(value.substr(at, tab - at));
+                if (tab > at)
+                {
+                    if (key == k_no_menu_setting) out.no_menu.push_back(value.substr(at, tab - at));
+                    else recent->emplace_back(value.substr(at, tab - at));
+                }
                 at = tab + 1;
             }
     }
@@ -651,6 +655,9 @@ fs::path tortilla_exe()
 {
 #ifdef _WIN32
     return rap::shell::module_dir() / "tortilla.exe";
+#elif defined(__APPLE__)
+    auto app = rap::shell::host_executable();
+    return app.empty() ? rap::shell::module_dir() / "tortilla" : app;  // build tree's shell probe
 #else
     return fs::path(TORTILLA_INSTALL_BINDIR) / "tortilla";
 #endif
@@ -758,6 +765,13 @@ std::string diff_with_label(const fs::path& p)
 class tortilla_provider : public rap::shell::provider
 {
 public:
+    std::vector<fs::path> monitored_directories() const override
+    {
+        std::vector<fs::path> roots;
+        read_settings(&roots);
+        return roots;
+    }
+
     std::vector<rap::shell::badge_kind> badge_kinds() const override
     {
         // Highest priority first: where a platform shows only one, the

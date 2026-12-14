@@ -129,7 +129,7 @@
 #include <set>
 #include <string>
 
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__APPLE__)
 #include <spawn.h>
 #include <sys/wait.h>
 
@@ -246,6 +246,13 @@ void open_forwarded_log(rap::ui& ui, const tortilla::log_request& r)
 
 int main(int argc, char** argv)
 {
+#ifdef __APPLE__
+    // Finder's PATH normally omits Homebrew tools such as gh and git-lfs.
+    std::string search = rap::sys::env("PATH").value_or("/usr/bin:/bin:/usr/sbin:/sbin");
+    for (const std::string dir : {"/opt/homebrew/bin", "/usr/local/bin"})
+        if ((":" + search + ":").find(":" + dir + ":") == std::string::npos) search += ":" + dir;
+    setenv("PATH", search.c_str(), 1);
+#endif
     // The language first: what follows shows text, and git inherits it.
     tortilla::setup_language();
     // Started by git or ssh for an answer (a password, a passphrase): asked
@@ -396,6 +403,11 @@ int main(int argc, char** argv)
     // Explorer's Help [spec 4.2, row 61]: the documentation, online; no window.
     if (command == "help") return tortilla::open_help() ? 0 : 1;
 
+#ifdef __APPLE__
+    // Launching the bundle from Finder gives us no repository.
+    if (!named && args.empty()) command = "about";
+#endif
+
     // A log goes to the log windows' host, when one is running, and this
     // process ends (log/log_host.h): its path made absolute first, as the
     // host's own folder is another. Not with --ui=, which asks for a toolkit
@@ -426,6 +438,13 @@ int main(int argc, char** argv)
     opts.look.alert_dialogs = true;
     opts.look.boxed_lists = true;
     auto ui = rap::ui::load(argc, argv, opts);
+    // Quit from the macOS app menu or a snapshot can end the event loop
+    // without closing each window. Stop the host first, then drop windows
+    // before the UI and the static window registries are destroyed.
+    struct window_cleanup
+    {
+        ~window_cleanup() { tortilla::windows::shutdown(); }
+    } cleanup;
     // The endpoint claimed above: from here on held after the ui, so it's
     // gone (its thread stopped, posting nothing more) before the ui is.
     // Until serve_logs() below, requests wait; ending before then (a
@@ -434,7 +453,7 @@ int main(int argc, char** argv)
     if (!ui)
     {
         std::fprintf(stderr, "%s", ui.error().c_str());
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__APPLE__)
         // Only tortilla-core installed: the toolkit is a package of its own,
         // chosen to suit the desktop. Said where a menu launch shows it too.
         const std::string text = _("Tortilla needs one of its user interfaces: install tortilla-gtk4, "
@@ -444,7 +463,7 @@ int main(int argc, char** argv)
 #endif
         return 1;
     }
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__APPLE__)
     show_toolkit_hint(**ui, opts);
 #endif
     auto settings_warnings = tortilla::track_settings_warnings(**ui);

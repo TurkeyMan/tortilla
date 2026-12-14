@@ -12,7 +12,7 @@
   <a href="#installing">Installation guide</a>
 </p>
 
-Right-click a file or folder in Windows Explorer or your Linux file manager
+Right-click a file or folder in Windows Explorer, Finder or your Linux file manager
 to commit changes, compare revisions, run blame or browse its history.
 Open the log to explore the commit graph, rebase interactively or track down
 a regression with bisect.
@@ -72,7 +72,16 @@ requests without leaving the log.
   worktrees and submodules, with the right questions asked when the working
   tree has changes; conflicts in your merge tool.
 - **Diff**: a built-in unified diff viewer, or your own tool (WinMerge, Beyond
-  Compare, Meld, KDiff3 and more, detected for you); images in IfritView.
+  Compare, Meld, KDiff3 and more, detected for you). Open images in IfritView.
+  In the built-in viewer, click a file or hunk heading to fold it. Click or
+  drag the gap between changes to reveal unchanged lines. Use `N` and `P` to
+  move between hunks, or hold Shift to move between files. `←` and `→` fold
+  and unfold, `+` and `-` adjust extra context and `F` toggles the full file.
+  Supported images appear side by side with their pixel dimensions. Added and
+  deleted images show just the version that exists.
+  Lines wrap by default. Turn off **Wrap lines** to scroll code horizontally.
+  **Raw patch** and **Save As** keep Git's original output, even when
+  **Ignore whitespace** is on.
 - **Remotes**: clone, fetch, pull and push with progress; passwords and host
   keys asked in Tortilla's own window; Git LFS.
 - **Accounts**: GitHub, GitLab, Gitea and Forgejo, each checked when you open
@@ -94,11 +103,24 @@ or [get direct image links](docs/SCREENSHOTS.md).
   after the name in the list), Nemo, Caja and Dolphin. Thunar and PCManFM
   give extensions no way to badge icons.
 
-There's no macOS version.
+- **macOS** (AppKit preview, Apple silicon, macOS 27 or later).
+  Choose **Open repository** to browse the revision graph, filter history
+  and inspect the files changed by a commit. Use the **+** button to open
+  another tab. The preview also supports working tree status, diffs,
+  Add, Revert, Commit, the repository and reference browsers, and Settings.
+  Choose **Clone** to start from a remote. You can fetch, pull and push,
+  create branches and tags, switch branches, merge and abort a merge.
+  Git and SSH can prompt for credentials in the app.
+  Drag commits to change their order in an interactive rebase, or drag
+  commits from the log into the rebase list. Use **Resolve** to mark
+  conflicts resolved after editing the files.
+  The optional [Finder extension](#finder-integration) adds context menus,
+  a toolbar button and status badges.
+  See [Building on macOS](#macos).
 
 ## Installing
 
-**[Download Tortilla for Windows or Linux](https://github.com/TurkeyMan/tortilla/releases/latest)**
+**[Download Tortilla for Windows, Linux or macOS](https://github.com/TurkeyMan/tortilla/releases/latest)**
 
 Tortilla's first release is [0.1.0-alpha](https://github.com/TurkeyMan/tortilla/releases/tag/v0.1.0-alpha).
 Under **Assets**, choose the file for your system and processor
@@ -107,6 +129,7 @@ Under **Assets**, choose the file for your system and processor
 | System | Download | How to install |
 | --- | --- | --- |
 | Windows | `-setup.exe` | Run the installer. A ZIP archive is also available. |
+| macOS on Apple silicon | `.pkg` | Run the installer to add Tortilla to Applications. |
 | Debian or Ubuntu | `.deb` | `sudo apt install ./tortilla-*.deb` |
 | Fedora | `.rpm` | `sudo dnf install ./tortilla-*.rpm` |
 | Arch Linux | `.pkg.tar.zst` | `sudo pacman -U tortilla-*.pkg.tar.zst` |
@@ -114,6 +137,9 @@ Under **Assets**, choose the file for your system and processor
 **Windows** requires [Git for Windows](https://git-scm.com). The Tortilla
 installer adds the context menu for all users and asks to restart Explorer
 so the icon badges appear straight away.
+
+**macOS** uses AppKit. The preview package includes libgit2. The installer is unsigned
+and the app is ad hoc signed, so macOS may block installation.
 
 **Linux** packages include all supported desktop toolkits and file manager
 integrations. Run the command above from your download directory, then
@@ -163,6 +189,69 @@ menu for just you, without installing; `--unregister-shell` removes it.
 `src/main.cpp` lists every command.
 
 ## Building
+
+### macOS
+
+Use Xcode 27 on macOS 27. The native backend lives in Rapport.
+
+```sh
+git submodule update --init --recursive
+brew install cmake ninja pkgconf libgit2
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_CXX_COMPILER=/usr/bin/clang++
+cmake --build build --target tortilla -j 6
+open build/bin/Tortilla.app
+```
+
+To open a specific window, pass a command and a repository path to the
+app. For example, from the repository you want to inspect, run
+
+```sh
+open -n /Applications/Tortilla.app --args repostatus "$PWD"
+open -n /Applications/Tortilla.app --args fetch "$PWD"
+```
+
+The app uses the same Git commands as the other platforms, including
+`rebase`, `resolve`, `conflicteditor`, `blame`, `worktrees` and `stashlist`.
+For a local build, use the path to `build/bin/Tortilla.app` under the
+Tortilla checkout.
+
+Drop a repository or file on the log to open it in a tab. Drag a tab
+to reorder it, move it to another log window or open it in a new window.
+Use ⌘O to open a repository, ⌘F to filter the log, ⌘R to refresh and
+⌘K to open Commit. Press ⌘Return to commit. ⌘W closes the current tab
+and ⇧⌘W closes the whole window. Use ⌘, to open Settings from the log
+or welcome window and choose **Follow system**, **Light** or **Dark**.
+
+When dragging commits onto another branch, hold Option to copy them.
+Choose external tools in **Settings > Diff Viewer**. Tortilla looks in
+`/Applications`, `~/Applications` and then `PATH`. FileMerge (included with
+Xcode), Kaleidoscope, Beyond Compare, VS Code, Meld, KDiff3 and P4Merge
+can compare files and resolve conflicts. Sublime Merge is available for
+conflicts. Kaleidoscope, Beyond Compare and P4Merge can also compare images.
+
+The `xcode-27` job builds the Apple silicon app with the pinned static
+libgit2, runs the tests and creates an installer with `pkgbuild`. To run
+the same steps locally, use `.github/ci/build-macos.sh` followed by
+`.github/ci/package-macos.sh`. A `v*` tag publishes the installer alongside
+the Windows and Linux downloads.
+
+#### Finder integration
+
+Open the installed copy of Tortilla. In **Settings > Context Menu**, click
+**Finder Extensions...** and enable Tortilla in System Settings. Open a
+repository's log once to add it to Finder. The extension follows Tortilla's
+20 most recent repositories, including their subfolders.
+
+Right-click a file in Finder and choose **Git Show log** to see its history.
+You can also add Tortilla to the Finder toolbar via **View > Customize Toolbar**.
+Badges mark clean, modified, added and conflicted items. Untracked and
+ignored files have no badge.
+
+Rapport supplies the Finder Sync extension and its private XPC helper.
+Tortilla's shell provider supplies the repository list, Git menus, commands
+and badges. The status cache starts on demand and exits after about
+15 minutes of inactivity. You can quit the main app and keep using Finder.
 
 ### Windows
 

@@ -60,7 +60,7 @@ std::string git_date(const git_time& t)
 }  // namespace
 
 std::optional<std::string> patch_in_process(const std::string& dir,
-                                            const std::vector<std::string>& args)
+                                            const std::vector<std::string>& args, bool ignore_space)
 {
     std::vector<std::string> words, paths;
     bool after = false;
@@ -81,6 +81,7 @@ std::optional<std::string> patch_in_process(const std::string& dir,
     git_diff_options o = GIT_DIFF_OPTIONS_INIT;
     o.pathspec = {const_cast<char**>(specs.data()), specs.size()};
     o.flags |= GIT_DIFF_DISABLE_PATHSPEC_MATCH;
+    if (ignore_space) o.flags |= GIT_DIFF_IGNORE_WHITESPACE;
 
     git_diff* d = nullptr;
     if (words.size() == 2 && words[0] == "diff")

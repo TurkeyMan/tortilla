@@ -94,7 +94,7 @@ started at all.
 |---|---|---|---|---|
 | `rev-parse --git-common-dir` | log/log_window.cpp:742 | click (log opens) | libgit2: `repo::common_dir()` | works |
 | `rev-parse --verify -q <rev>^{commit}` / `rev-parse -q a..b` | log/log_window.cpp:791 | click (every reload) | libgit2: revparse, git fallback for syntax libgit2 lacks | works |
-| `show --format=fuller` / `diff HEAD` (View Patch) | log/log_window.cpp:1805 | worker | git: the text is git's patch format; libgit2 patch when git is missing | fallback |
+| `show --format=fuller` / `diff HEAD` (View Patch) | ui/diff_window.cpp | worker | same viewer and commands as the unified diff below | fallback |
 | `for-each-ref` (labels, upstreams, worktrees, symrefs) | git/repo.cpp:234 (`repo::refs`, twice per load) | worker (log load, refresh_refs) | libgit2: one ref iteration and one config snapshot | works |
 | `rev-list --parents [--full-history] -- <paths>` / `log --follow` | git/repo.cpp:570 | walk (log limited to paths) | git: history simplification and --follow are git's; libgit2 has neither | off (path-limited log needs git) |
 | `status --porcelain -z`, `diff HEAD --numstat -z` | log/log_model.cpp:137, 140 | status (Working tree row) | git while installed; `git_status_list` without it | fallback |
@@ -224,7 +224,7 @@ started at all.
 | `status`, `config --get svn.*`, `rev-parse`, `merge-base`, svn ignore | ui/svn_dialogs.cpp:65-385 | git svn | git (svn is git's) | off |
 | `cat-file --filters` (repo browser Open / Save) | ui/repo_browser.cpp:551, 578, 602 | net/hooks/filters | other agent (`revision_file`) | not yet: fails until `revision_file` reads blobs in process (fast-difftool) |
 | blame history, blame | blame/blame_window.cpp:329, 388 | walk | git: blame and `--follow` are git's | not yet: the Blame command needs git (libgit2 blame to come) |
-| diff window | ui/diff_window.cpp:198 | worker | git: git's patch text; libgit2 patch when git is missing | fallback |
+| diff window | ui/diff_window.cpp | worker | git produces the original patch and optionally a second diff with `--ignore-all-space`. libgit2 reads extra context from the old blob and produces patches when git is missing | fallback |
 
 ## Not git
 

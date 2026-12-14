@@ -148,6 +148,28 @@ jobs:
           path: dist/*.pkg.tar.zst
           if-no-files-found: error
 
+  macos:
+    name: macOS arm64 (AppKit)
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Build and test with Xcode
+        run: .github/ci/build-macos.sh
+
+      - name: Package
+        run: .github/ci/package-macos.sh
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: tortilla-macos-arm64
+          path: dist/*.pkg
+          if-no-files-found: error
+
   # MSVC with the static runtime and static libraries: a self-contained
   # tortilla.exe and the Explorer extension, as a zip and an NSIS installer
   # that registers the extension.
@@ -197,12 +219,12 @@ jobs:
           if-no-files-found: error
 
   # A pushed tag (v0.1.0, v0.2.0-beta, ...) becomes the latest GitHub release:
-  # the Windows installers and zips, and one package per Linux distribution.
+  # the macOS installer, Windows installers and zips, and Linux packages.
   # Short notes, so the downloads are near the top of the page.
   release:
     name: Release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [linux, fedora, arch, arch-arm64, windows]
+    needs: [linux, fedora, arch, arch-arm64, windows, macos]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -222,7 +244,7 @@ jobs:
           v=${GITHUB_REF_NAME#v}
           # Every download the notes name, and nothing else: two jobs writing
           # one name would leave one file, silently.
-          expected=
+          expected="tortilla-$v-macos-arm64.pkg"
           for a in x86_64 arm64; do
             expected="$expected tortilla-$v-windows-$a-setup.exe tortilla-$v-windows-$a.zip"
             expected="$expected tortilla-$v-debian-$a.deb tortilla-$v-fedora-$a.rpm"
@@ -231,7 +253,7 @@ jobs:
           for f in $expected; do
             [ -f "dist/$f" ] || { echo "::error::Missing $f"; exit 1; }
           done
-          [ "$(ls dist | wc -l)" -eq 10 ] || { echo "::error::Expected 10 files in dist"; exit 1; }
+          [ "$(ls dist | wc -l)" -eq 11 ] || { echo "::error::Expected 11 files in dist"; exit 1; }
           sed "s/@VERSION@/$v/g; s|@COMMITS@|https://github.com/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME|g" \
             .github/release-notes.md > notes.md
           gh release create "$GITHUB_REF_NAME" dist/* \

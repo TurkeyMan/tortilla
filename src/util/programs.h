@@ -14,7 +14,7 @@ namespace tortilla
 std::string find_program(const std::string& name);
 
 // The folders programs are installed under: Program Files (both), and
-// LOCALAPPDATA\Programs for per-user installs. Empty except on Windows.
+// LOCALAPPDATA\Programs on Windows, /Applications and ~/Applications on macOS.
 std::vector<std::string> install_roots();
 
 // `path` with its separators as / : how git's sh takes a Windows path in a

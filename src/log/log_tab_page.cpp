@@ -17,7 +17,11 @@ constexpr float k_avatar_least = 32;  // smaller than this, the author's picture
 // Held while dragging commits onto another branch, the key that copies
 // them (a cherry-pick) rather than moving them: Ctrl, as Explorer, GNOME
 // and KDE copy files with it.
+#ifdef __APPLE__
+constexpr unsigned copy_drag_keys = rap::mod_alt;  // Option, as in Finder
+#else
 constexpr unsigned copy_drag_keys = rap::mod_ctrl;
+#endif
 
 }  // namespace
 
@@ -133,7 +137,6 @@ rap::node log_tab::build_page()
                         check{rap::i18n::format(_("_Only changes to {0}"), path_text(40)),
                               only_path_}
                             .bind(page_->only_path)
-                            .visible(!rel_path_.empty())
                             .tooltip(path_text(0))
                             .on_toggled(on_page(
                                 [this](bool only)
@@ -145,7 +148,8 @@ rap::node log_tab::build_page()
                                     update_file_view();  // nothing is unrelated without a path
                                     reload();
                                 })),
-                    },
+                    }
+                        .visible(!rel_path_.empty()),
                     // The selected commit's files, by path: a second after
                     // typing stops, at once on Enter, cleared by Escape (the
                     // window's keys) [spec 1.11.2].
@@ -183,7 +187,15 @@ rap::node log_tab::build_page()
                         show_sync_output();
                         return true;
                     })),
-            label{}.selectable().ellipsize().bind(page_->status).stretch(),
+            label{}
+                .selectable()
+#ifdef __APPLE__
+                .wrap()
+#else
+                .ellipsize()
+#endif
+                .bind(page_->status)
+                .stretch(),
         },
         hbox{
             // A placeholder until TortoiseGit's statistics dialog is built.

@@ -46,6 +46,10 @@ std::vector<std::string> install_roots()
     for (const char* var : {"ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "LOCALAPPDATA"})
         if (auto v = rap::sys::env(var))
             roots.push_back(*v + (std::string(var) == "LOCALAPPDATA" ? "\\Programs" : ""));
+#elif defined(__APPLE__)
+    roots.push_back("/Applications");
+    if (auto home = rap::sys::env("HOME"); home && !home->empty())
+        roots.push_back(*home + "/Applications");
 #endif
     return roots;
 }

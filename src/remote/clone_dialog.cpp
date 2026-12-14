@@ -52,6 +52,10 @@ void clone_dialog::build(const std::string& folder, const std::string& url)
     using namespace rap::literals;
     std::error_code ec;
     std::string dir = folder.empty() ? rap::sys::path_to_utf8(fs::current_path(ec)) : folder;
+#ifdef __APPLE__
+    // Launching from Finder can leave the working directory at the volume root.
+    if (folder.empty() && dir == "/") dir = rap::sys::env("HOME").value_or(dir);
+#endif
     dir = rap::sys::path_to_utf8(fs::absolute(rap::sys::path_from_utf8(dir), ec).make_preferred());
     const std::vector<std::string> history = url_history();
     const std::string first_url = !url.empty() ? url : history.empty() ? "" : history.front();

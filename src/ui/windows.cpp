@@ -21,6 +21,13 @@ void init(rap::ui& ui)
     if (g_kept.empty()) g_ending = false;
 }
 
+void shutdown()
+{
+    g_ending = true;
+    g_ui = nullptr;
+    g_kept.clear();
+}
+
 size_t hold(std::shared_ptr<void> owner)
 {
     g_kept.emplace(g_next, std::move(owner));

@@ -71,7 +71,7 @@ struct detected_tool
 };
 std::vector<detected_tool> detect_diff_tools();
 // The tools in `diff_tools` that compare images too (P4Merge, Beyond
-// Compare; WinMerge on Windows), offered for Comparing images with the same
+// Compare, WinMerge and Kaleidoscope), offered for Comparing images with the same
 // command line, which opens each one's own image view for image files.
 std::vector<detected_tool> image_tools(const std::vector<detected_tool>& diff_tools);
 
