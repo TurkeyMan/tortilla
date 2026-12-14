@@ -60,6 +60,10 @@ std::vector<detected_merge_tool> detect_merge_tools()
         list.push_back({ide.name, {ide.launcher}, "merge %mine %theirs %base %merged"});
 #else
     list = {
+#ifdef __APPLE__
+        {"FileMerge", {"opendiff"}, "%mine %theirs -ancestor %base -merge %merged"},
+        {"Kaleidoscope", {"ksdiff"}, "--merge --output %merged --base %base -- %mine %theirs"},
+#endif
         {"Meld", {"meld"}, "%mine %base %theirs --output %merged"},
         {"KDiff3",
          {"kdiff3"},

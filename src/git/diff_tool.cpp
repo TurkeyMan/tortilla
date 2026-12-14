@@ -264,7 +264,8 @@ std::vector<std::string> custom_difftool_args(const std::string& command,
 
 std::vector<detected_tool> image_tools(const std::vector<detected_tool>& diff_tools)
 {
-    static constexpr std::string_view k_image_capable[] = {"P4Merge", "Beyond Compare", "WinMerge"};
+    static constexpr std::string_view k_image_capable[] = {"P4Merge", "Beyond Compare", "WinMerge",
+                                                           "Kaleidoscope"};
     std::vector<detected_tool> out;
     for (const detected_tool& t : diff_tools)
         if (std::ranges::find(k_image_capable, std::string_view(t.name)) !=
@@ -324,6 +325,10 @@ std::vector<detected_tool> detect_diff_tools()
         known.push_back({ide.name, {ide.launcher}, "diff %base %mine", false});
 #else
     known = {
+#ifdef __APPLE__
+        {"FileMerge", {"opendiff"}, "%base %mine"},
+        {"Kaleidoscope", {"ksdiff"}, "--wait -- %base %mine"},
+#endif
         {"Meld", {"meld"}, "%base %mine --label=%bname --label=%yname"},
         {"KDiff3", {"kdiff3"}, "%base %mine --L1 %bname --L2 %yname"},
         {"Kompare", {"kompare"}, "-c %base %mine"},

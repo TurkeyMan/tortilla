@@ -224,7 +224,11 @@ and ⇧⌘W closes the whole window. Use ⌘, to open Settings from the log
 or welcome window and choose **Follow system**, **Light** or **Dark**.
 
 When dragging commits onto another branch, hold Option to copy them.
-To use an external merge tool, choose it in **Settings > Diff Viewer**.
+Choose external tools in **Settings > Diff Viewer**. Tortilla looks in
+`/Applications`, `~/Applications` and then `PATH`. FileMerge (included with
+Xcode), Kaleidoscope, Beyond Compare, VS Code, Meld, KDiff3 and P4Merge
+can compare files and resolve conflicts. Sublime Merge is available for
+conflicts. Kaleidoscope, Beyond Compare and P4Merge can also compare images.
 
 The `xcode-27` job builds the Apple silicon app with the pinned static
 libgit2, runs the tests and creates an installer with `pkgbuild`. To run

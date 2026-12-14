@@ -45,6 +45,7 @@
 #include "git/svn.h"
 #include "git/sync.h"
 #include "git/temp_files.h"
+#include "git/tool_discovery.h"
 #include "git/tree_list.h"
 #include "git/worktrees.h"
 #include "i18n.h"
@@ -180,6 +181,71 @@ std::string read_bytes(const std::string& path)
 {
     return slurp(rap::sys::path_from_utf8(path));
 }
+
+#ifdef __APPLE__
+void mac_diff_tool_tests(const std::string& root)
+{
+    using namespace tortilla;
+    namespace fs = std::filesystem;
+    const auto home = rap::sys::env("HOME").value_or("");
+    const auto path = rap::sys::env("PATH").value_or("");
+    const std::string user = root + "/tool user";
+    const std::string bin = user + "/bin";
+    fs::create_directories(bin);
+    fs::create_symlink("/usr/bin/true", bin + "/tkdiff");
+    fs::create_symlink("/usr/bin/true", bin + "/ksdiff");
+    set_env("HOME", user);
+    set_env("PATH", bin);
+    // Stand-ins for bundled launchers. A real system install may take precedence.
+    auto bundle = [&](const std::string& relative)
+    {
+        auto file = user + "/Applications/" + relative;
+        fs::create_directories(fs::path(file).parent_path());
+        fs::create_symlink("/usr/bin/true", file);
+        auto system = "/Applications/" + relative;
+        return access(system.c_str(), X_OK) == 0 ? system : file;
+    };
+    auto ks = bundle("Kaleidoscope.app/Contents/MacOS/ksdiff");
+    auto fm = bundle("Xcode.app/Contents/Developer/usr/bin/opendiff");
+    auto sm = bundle("Sublime Merge.app/Contents/SharedSupport/bin/smerge");
+    bundle("Beyond Compare 2.app/Contents/MacOS/bcomp");
+    auto diffs = detect_diff_tools();
+    auto merges = detect_merge_tools();
+    auto images = image_tools(diffs);
+    auto command = [](const auto& tools, const std::string& name)
+    {
+        for (const auto& tool : tools)
+            if (tool.name == name) return tool.command;
+        return std::string{};
+    };
+    using words = std::vector<std::string>;
+    check(diff_tool_words(command(diffs, "Kaleidoscope"), "a b", "c", "", "") ==
+                  words{ks, "--wait", "--", "a b", "c"} &&
+              command(images, "Kaleidoscope") == command(diffs, "Kaleidoscope"),
+          "macOS: Kaleidoscope waits for file and image comparisons, bundle before PATH");
+    check(command(diffs, "Beyond Compare").contains("/Contents/MacOS/bcomp") &&
+              std::ranges::count(diffs, "Beyond Compare", &detected_tool::name) == 1 &&
+              command(merges, "Beyond Compare").contains("/Contents/MacOS/bcomp"),
+          "macOS: find a numbered copy of Beyond Compare once, for diffs and merges");
+    check(command(diffs, "tkdiff").starts_with("tkdiff ") &&
+              installed_program({"/usr/bin/opendiff"}).empty(),
+          "macOS: PATH fallback excludes the Xcode shim");
+    const conflict_sides sides{.base = "base", .mine = "ours", .theirs = "theirs", .merged = "out"};
+    check(diff_tool_words(command(diffs, "FileMerge"), "a", "b", "", "") == words{fm, "a", "b"} &&
+              merge_tool_command(command(merges, "FileMerge"), sides, "") ==
+                  words{fm, "ours", "theirs", "-ancestor", "base", "-merge", "out"},
+          "macOS: FileMerge compares and merges with the common ancestor");
+    check(merge_tool_command(command(merges, "Kaleidoscope"), sides, "") ==
+              words{ks, "--merge", "--output", "out", "--base", "base", "--", "ours", "theirs"},
+          "macOS: Kaleidoscope merge arguments");
+    check(command(diffs, "Sublime Merge").empty() &&
+              merge_tool_command(command(merges, "Sublime Merge"), sides, "") ==
+                  words{sm, "mergetool", "base", "ours", "theirs", "-o", "out"},
+          "macOS: Sublime Merge is offered for conflicts only");
+    set_env("PATH", path);
+    set_env("HOME", home);
+}
+#endif
 
 // A diff tool's sides written here, not by git difftool (git/diff_sides.h):
 // the bytes a checkout would write for a modified, renamed, added and
@@ -7379,6 +7445,9 @@ int main(int argc, char** argv)
     }
     history_edit_tests(argv[1]);
     push_route_tests(argv[1]);
+#ifdef __APPLE__
+    mac_diff_tool_tests(argv[1]);
+#endif
     diff_sides_tests(**ui, argv[1]);
     tortilla::test::run_diff_tests(**ui, argv[1]);
     tortilla::test::run_journal_tests(**ui, argv[1]);

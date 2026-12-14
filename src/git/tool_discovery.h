@@ -26,9 +26,8 @@ struct jetbrains_ide
 };
 std::vector<jetbrains_ide> jetbrains_ides();
 
-// The first of `programs` that's there, as a command's first word: a name
-// found on PATH stays a name, a path is quoted if it has spaces ("C:\Program
-// Files\..."). "" if none is.
+// The first installed program, quoted if its path contains spaces, or "".
+// On macOS try the bundled launcher first. A name found on PATH stays a name.
 std::string installed_program(const std::vector<std::string>& programs);
 
 // "flatpak run <app>" if the Flatpak app is installed for the user or the
