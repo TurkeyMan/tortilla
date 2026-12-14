@@ -33,7 +33,8 @@ void open_document(const char* name)
     namespace fs = std::filesystem;
     const fs::path bin = rap::sys::executable_path().parent_path();
     for (const fs::path& p :
-         {bin.parent_path() / name, bin.parent_path() / "share" / "doc" / "tortilla" / name})
+         {bin.parent_path() / name, bin.parent_path() / "Resources" / name,
+          bin.parent_path() / "share" / "doc" / "tortilla" / name})
     {
         std::error_code ec;
         if (fs::is_regular_file(p, ec) && rap::sys::open_path(p)) return;
@@ -62,14 +63,22 @@ void welcome_window::build()
                                    size_t(png->width) * 4);
 
     using namespace rap::layout;
-    window_ = create_window(
-        ui_,
-        dialog{
+    auto clone = [this]
+    {
+        if (auto d = clone_dialog::open(ui_, {})) windows::keep(std::move(d));
+    };
+    auto settings = [this] { show_settings(ui_, window_.get(), {}, settings_page::general); };
+    dialog welcome{
             _("Welcome to Tortilla"),
             {vbox{
                 canvas{}
                     .on_paint([this](rap::painter& p, rap::size_f size) { paint_header(p, size); })
                     .height(rap::extent{k_mascot_size + 8, rap::extent::unit::px}),
+#ifdef __APPLE__
+                label{_("Open or clone a Git repository to browse its history, view the revision "
+                        "graph and inspect the files changed in each commit.")}
+                    .wrap(),
+#else
                 label{_("Tortilla is a git client that lives where your files do: right-click any "
                         "folder in your file manager to commit, pull, push, browse the history or "
                         "untangle a merge.")}
@@ -80,15 +89,11 @@ void welcome_window::build()
                       "everything on screen keeps up with your display, however long the history.")}
                     .wrap(),
                 label{_("To start, right-click a folder and look for Tortilla, or open one here.")},
+#endif
                 hbox{
                     button{_("_Open repository...")}.on_click([this] { open_repository(); }),
-                    button{_("_Clone...")}.on_click(
-                        [this]
-                        {
-                            if (auto d = clone_dialog::open(ui_, {})) windows::keep(std::move(d));
-                        }),
-                    button{_("_Settings...")}.on_click(
-                        [this] { show_settings(ui_, window_.get(), {}, settings_page::general); }),
+                    button{_("_Clone...")}.on_click(clone),
+                    button{_("_Settings...")}.on_click(settings),
                     spacer{},
                 },
                 separator{},
@@ -113,9 +118,29 @@ void welcome_window::build()
                     spacer{},
                 },
                 buttons{rap::layout::close()},
-            }}}
-            .resizable(false),  // it's read, not worked in
-        nullptr);
+            }}};
+    welcome.resizable(false);
+#ifdef __APPLE__
+    welcome.menu_bar({
+        {"",
+         [settings]
+         {
+             return rap::menu{{.label = _("Settings…"), .action = settings, .shortcut = "Ctrl+,"}};
+         }},
+        {"File",
+         [this, clone]
+         {
+             return rap::menu{
+                 {.label = _("Open Repository…"),
+                  .action = [this] { open_repository(); },
+                  .shortcut = "Ctrl+O"},
+                 {.label = _("Clone…"), .action = clone, .shortcut = "Ctrl+Shift+O"},
+             };
+         }},
+        {"Help", [] { return rap::menu{{.label = _("Tortilla Help"), .action = open_help}}; }},
+    });
+#endif
+    window_ = create_window(ui_, welcome, nullptr);
     window_->on_finished([this](rap::dialog_role) { close(); });
 }
 

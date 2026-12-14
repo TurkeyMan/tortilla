@@ -164,6 +164,32 @@ menu for just you, without installing; `--unregister-shell` removes it.
 
 ## Building
 
+### macOS
+
+Use Xcode 27 on macOS 27. The native backend lives in Rapport.
+
+```sh
+git submodule update --init --recursive
+brew install cmake ninja pkgconf libgit2
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_CXX_COMPILER=/usr/bin/clang++
+cmake --build build --target tortilla -j 6
+open build/bin/Tortilla.app
+```
+
+To open a specific window, pass a command and a repository path to the
+app. For example, from the repository you want to inspect, run
+
+```sh
+open -n /Applications/Tortilla.app --args repostatus "$PWD"
+open -n /Applications/Tortilla.app --args fetch "$PWD"
+```
+
+The app uses the same Git commands as the other platforms, including
+`rebase`, `resolve`, `conflicteditor`, `blame`, `worktrees` and `stashlist`.
+For a local build, use the path to `build/bin/Tortilla.app` under the
+Tortilla checkout.
+
 ### Windows
 
 Install Visual Studio 2022 17.9 or later (tested; older 2022 releases untested),

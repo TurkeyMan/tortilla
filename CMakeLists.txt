@@ -39,7 +39,13 @@ if(UNIX AND NOT APPLE)
         "Where Tortilla's own rapport installs, under the prefix")
 endif()
 
+if(APPLE)
+    enable_language(OBJCXX)
+endif()
 add_subdirectory(rapport)
+if(APPLE)
+    include(cmake/macos.cmake)
+endif()
 
 # Package: tortilla-core (the app; links no toolkit).
 # The user-facing packages tortilla-gtk3 / tortilla-qt / ... depend on this and
@@ -213,6 +219,9 @@ target_link_libraries(tortilla_app PUBLIC rapport::rapport tortilla_git)
 
 add_executable(tortilla src/main.cpp)
 target_link_libraries(tortilla PRIVATE rapport::rapport tortilla_app)
+if(APPLE)
+    tortilla_macos_bundle(tortilla)
+endif()
 if(WIN32)
     enable_language(RC)
     target_sources(tortilla PRIVATE data/windows/tortilla.rc)
@@ -310,7 +319,10 @@ endif()
 # finds them as an installed one does.
 file(GLOB TORTILLA_TRANSLATIONS CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/data/translations/*.po ${CMAKE_CURRENT_SOURCE_DIR}/rapport/i18n/*.po)
-if(TORTILLA_TRANSLATIONS)
+if(APPLE)
+    target_sources(tortilla PRIVATE ${TORTILLA_TRANSLATIONS})
+    set_source_files_properties(${TORTILLA_TRANSLATIONS} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/translations)
+elseif(TORTILLA_TRANSLATIONS)
     add_custom_target(tortilla-translations ALL
         COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:tortilla>/translations
         COMMAND ${CMAKE_COMMAND} -E copy_if_different ${TORTILLA_TRANSLATIONS}
@@ -407,5 +419,14 @@ if(RAPPORT_STATIC AND TARGET rapport::backend_null)
     foreach(test tortilla-tests tortilla-rebase-tests)
         target_sources(${test} PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/null_backend.cpp)
         target_link_libraries(${test} PRIVATE rapport::backend_null)
+    endforeach()
+endif()
+
+if(APPLE AND RAPPORT_STATIC)
+    foreach(test welcome)
+        add_executable(tortilla-${test}-test tests/macos_${test}.mm
+                       ${CMAKE_CURRENT_BINARY_DIR}/builtin_backends.cpp)
+        set_target_properties(tortilla-${test}-test PROPERTIES OBJCXX_STANDARD 23)
+        target_link_libraries(tortilla-${test}-test PRIVATE tortilla_app rapport::backend_cocoa)
     endforeach()
 endif()

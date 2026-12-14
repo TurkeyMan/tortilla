@@ -246,6 +246,13 @@ void open_forwarded_log(rap::ui& ui, const tortilla::log_request& r)
 
 int main(int argc, char** argv)
 {
+#ifdef __APPLE__
+    // Finder's PATH normally omits Homebrew tools such as gh and git-lfs.
+    std::string search = rap::sys::env("PATH").value_or("/usr/bin:/bin:/usr/sbin:/sbin");
+    for (const std::string dir : {"/opt/homebrew/bin", "/usr/local/bin"})
+        if ((":" + search + ":").find(":" + dir + ":") == std::string::npos) search += ":" + dir;
+    setenv("PATH", search.c_str(), 1);
+#endif
     // The language first: what follows shows text, and git inherits it.
     tortilla::setup_language();
     // Started by git or ssh for an answer (a password, a passphrase): asked
@@ -395,6 +402,11 @@ int main(int argc, char** argv)
 
     // Explorer's Help [spec 4.2, row 61]: the documentation, online; no window.
     if (command == "help") return tortilla::open_help() ? 0 : 1;
+
+#ifdef __APPLE__
+    // Launching the bundle from Finder gives us no repository.
+    if (!named && args.empty()) command = "about";
+#endif
 
     // A log goes to the log windows' host, when one is running, and this
     // process ends (log/log_host.h): its path made absolute first, as the
