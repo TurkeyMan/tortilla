@@ -39,8 +39,50 @@ function(tortilla_macos_bundle target)
         MACOSX_BUNDLE_ICON_FILE Tortilla.icns
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
         MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}")
+
+    set(finder "${CMAKE_CURRENT_SOURCE_DIR}/src/macos/finder")
+    target_sources(tortilla_app PRIVATE "${finder}/settings.mm")
+    set_target_properties(tortilla_app PROPERTIES OBJCXX_STANDARD 23)
+    target_link_libraries(tortilla_app PRIVATE "-framework FinderSync")
+
+    add_executable(TortillaShell "${finder}/service.mm")
+    target_link_libraries(TortillaShell PRIVATE tortilla-shell_provider "-framework Foundation" "-framework Security")
+    add_executable(TortillaFinder "${finder}/extension.mm")
+    target_link_libraries(TortillaFinder PRIVATE "-framework FinderSync" "-framework AppKit")
+    target_link_options(TortillaFinder PRIVATE -fapplication-extension -Wl,-e,_NSExtensionMain)
+    target_compile_options(TortillaFinder PRIVATE -fapplication-extension)
+    foreach(tool TortillaShell TortillaFinder)
+        set_target_properties(${tool} PROPERTIES OBJCXX_STANDARD 23)
+        target_compile_options(${tool} PRIVATE -fobjc-arc)
+    endforeach()
+
+    # Assemble and sign from the innermost bundle out. Re-sign the host
+    # whenever either nested binary, its metadata or artwork changes.
+    set(appex "$<TARGET_BUNDLE_DIR:${target}>/Contents/PlugIns/TortillaFinder.appex")
+    set(xpc "${appex}/Contents/XPCServices/TortillaShell.xpc")
+    set(icons "${CMAKE_CURRENT_SOURCE_DIR}/data/linux/icons/hicolor")
+    file(GLOB images CONFIGURE_DEPENDS "${icons}/32x32/apps/tortilla-menu-*.png"
+         "${icons}/256x256/emblems/tortilla-badge-*.png")
+    list(APPEND images "${CMAKE_CURRENT_SOURCE_DIR}/data/icons/hicolor/32x32/apps/tortilla.png")
+    set(TORTILLA_SIGN_IDENTITY "-" CACHE STRING "macOS signing identity (- for local ad hoc signing)")
+    foreach(name Finder Shell)
+        configure_file("${finder}/${name}.plist.in" "${name}.plist" @ONLY)
+    endforeach()
+    set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS
+        "$<TARGET_FILE:TortillaShell>" "$<TARGET_FILE:TortillaFinder>" ${images}
+        "${finder}/Finder.entitlements" "${CMAKE_CURRENT_BINARY_DIR}/Finder.plist"
+        "${CMAKE_CURRENT_BINARY_DIR}/Shell.plist")
     add_custom_command(TARGET ${target} POST_BUILD
-        COMMAND /usr/bin/codesign --force --sign - "$<TARGET_BUNDLE_DIR:${target}>"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${appex}/Contents/MacOS"
+                "${appex}/Contents/Resources" "${xpc}/Contents/MacOS"
+        COMMAND ${CMAKE_COMMAND} -E copy "$<TARGET_FILE:TortillaShell>" "${xpc}/Contents/MacOS/"
+        COMMAND ${CMAKE_COMMAND} -E copy Shell.plist "${xpc}/Contents/Info.plist"
+        COMMAND ${CMAKE_COMMAND} -E copy "$<TARGET_FILE:TortillaFinder>" "${appex}/Contents/MacOS/"
+        COMMAND ${CMAKE_COMMAND} -E copy Finder.plist "${appex}/Contents/Info.plist"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${images} "${appex}/Contents/Resources/"
+        COMMAND /usr/bin/codesign --force --sign "${TORTILLA_SIGN_IDENTITY}" "${xpc}"
+        COMMAND /usr/bin/codesign --force --sign "${TORTILLA_SIGN_IDENTITY}" --entitlements "${finder}/Finder.entitlements" "${appex}"
+        COMMAND /usr/bin/codesign --force --sign "${TORTILLA_SIGN_IDENTITY}" "$<TARGET_BUNDLE_DIR:${target}>"
         COMMAND ${CMAKE_COMMAND} -E create_symlink Tortilla.app/Contents/MacOS/Tortilla
                 "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/tortilla" VERBATIM)
 endfunction()

@@ -11,6 +11,11 @@
 #include <filesystem>
 #include <memory>
 
+#ifdef __APPLE__
+#include "macos/finder/finder.h"
+#include <notify.h>
+#endif
+
 namespace tortilla
 {
 namespace
@@ -56,6 +61,9 @@ void remember_repository(const std::string& path)
 {
     if (path.empty()) return;
     settings::get().add_to_history(k_recent_key, folder_text(path), k_recent_kept);
+#ifdef __APPLE__
+    notify_post(TORTILLA_REPOSITORIES_CHANGED);
+#endif
 }
 
 void open_repository_dialog(rap::ui& ui, rap::window* parent,

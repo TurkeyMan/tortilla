@@ -21,6 +21,10 @@
 
 #include <rapport/shell.h>
 
+#ifdef __APPLE__
+#include "macos/finder/finder.h"
+#endif
+
 #ifdef _WIN32
 #include <shlobj.h>
 #include <windows.h>
@@ -576,7 +580,7 @@ struct menu_settings
     std::vector<std::string> no_menu;
 };
 
-menu_settings read_settings()
+menu_settings read_settings(std::string* recent = nullptr)
 {
     menu_settings out;
     // Settings replaces the file by renaming a new one over it: an open that
@@ -592,6 +596,7 @@ menu_settings read_settings()
         if (eq == std::string::npos) continue;
         const std::string key = format.key(std::string_view(line).substr(0, eq));
         const std::string value = format.value(trim(line.substr(eq + 1)));
+        if (recent && key == "log.recentRepositories") *recent = value;
         if (key == k_top_setting) out.where.top = parse_ids(value);
         else if (key == k_shift_setting) out.where.shift = parse_ids(value);
         else if (key == k_hidden_setting) out.where.hidden = parse_ids(value);
@@ -651,6 +656,12 @@ fs::path tortilla_exe()
 {
 #ifdef _WIN32
     return rap::shell::module_dir() / "tortilla.exe";
+#elif defined(__APPLE__)
+    // The private Finder service lives inside the extension inside the app.
+    const auto bin = rap::shell::module_dir();
+    for (auto p = bin; p.has_relative_path(); p = p.parent_path())
+        if (p.extension() == ".app") return p / "Contents/MacOS/Tortilla";
+    return bin / "tortilla";  // build tree's shell probe
 #else
     return fs::path(TORTILLA_INSTALL_BINDIR) / "tortilla";
 #endif
@@ -1005,3 +1016,12 @@ private:
 }  // namespace
 
 RAPPORT_SHELL_PROVIDER(tortilla_provider)
+
+#ifdef __APPLE__
+std::string tortilla::finder_repositories()
+{
+    std::string recent;
+    read_settings(&recent);
+    return recent;
+}
+#endif

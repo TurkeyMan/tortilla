@@ -224,9 +224,6 @@ target_link_libraries(tortilla_app PUBLIC rapport::rapport tortilla_git)
 
 add_executable(tortilla src/main.cpp)
 target_link_libraries(tortilla PRIVATE rapport::rapport tortilla_app)
-if(APPLE)
-    tortilla_macos_bundle(tortilla)
-endif()
 if(WIN32)
     enable_language(RC)
     target_sources(tortilla PRIVATE data/windows/tortilla.rc)
@@ -280,6 +277,9 @@ add_custom_command(TARGET tortilla-shell-probe POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/data/windows/badges
             $<TARGET_FILE_DIR:tortilla-shell-probe>/badges)
 target_link_libraries(tortilla PRIVATE rapport::shell)
+if(APPLE)
+    tortilla_macos_bundle(tortilla)
+endif()
 
 # The welcome window's mascot, built in: nothing to install or lose.
 set(TORTILLA_MASCOT_PNG ${CMAKE_CURRENT_SOURCE_DIR}/data/icons/hicolor/256x256/apps/tortilla.png)

@@ -75,3 +75,6 @@ libgit2-mingw/
 packaging/arch/src/
 packaging/arch/pkg/
 *.pkg.tar.zst
+
+# Finder directory metadata
+.DS_Store
