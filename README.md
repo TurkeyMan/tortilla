@@ -21,7 +21,7 @@ Pull requests and CI results from GitHub, GitLab, Gitea and Forgejo appear
 right on the branches in the graph. You can create, merge and close pull
 requests without leaving the log.
 
-![The log window: the commit graph with branch and tag labels, the commit's details and its changed files](docs/screenshot.png)
+[![Tortilla on Windows showing the commit graph, branch and tag labels, commit details and changed files](https://tortillagit.org/assets/shot-windows-log.webp)](https://tortillagit.org/assets/shot-windows-log.webp)
 
 ## Why it's different
 
@@ -79,9 +79,8 @@ requests without leaving the log.
   Settings; Settings > Remotes says where you're signed in and why you might
   want to be.
 
-See [CHANGELOG.md](CHANGELOG.md) for the full list. More screenshots, of the
-pull request marks, Create Pull Request and Accounts on GTK 4 and Qt 6, are on
-[tortillagit.org](https://tortillagit.org/#screenshots).
+See the [changelog](CHANGELOG.md), [browse screenshots on tortillagit.org](https://tortillagit.org/#screenshots)
+or [get direct image links](docs/SCREENSHOTS.md).
 
 ## Platforms
 
