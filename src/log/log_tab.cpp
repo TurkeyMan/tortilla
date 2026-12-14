@@ -983,7 +983,8 @@ void log_tab::update_status()
     s = show_summary() + " — " + s;
     if (!notice_.empty()) s = rap::i18n::format(_("{0} - {1}"), notice_, s);
     if (!forge_error_.empty()) s = forge_error_ + " — " + s;
-    if (!forge_pr_error_.empty()) s = forge_pr_error_ + " — " + s;
+    if (!forge_pr_error_.empty() && forge_pr_error_ != forge_error_)
+        s = forge_pr_error_ + " — " + s;
     page_->status->set_text(s);
 }
 

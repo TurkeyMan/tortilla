@@ -10,6 +10,7 @@
 #include "ui/repo_icon.h"
 #include "ui/settings_dialog.h"
 #include "ui/trust_repository.h"
+#include "ui/welcome_window.h"
 #include "ui/windows.h"
 
 #include <algorithm>
@@ -163,6 +164,48 @@ void log_window::build(std::unique_ptr<log_tab> first, std::optional<placement> 
                        {layout::vbox{build_toolbar(), layout::stack{}.bind(stack_).stretch()}}}
             .base_surface()
             .size(140_ch, 50_lines)
+#ifdef __APPLE__
+            .menu_bar({
+                {"", row_action(
+                         [](log_tab& t)
+                         {
+                             return rap::menu{
+                                 {.label = _("Settings…"),
+                                  .action = [&t] { t.open_settings(settings_page::general); },
+                                  .shortcut = "Ctrl+,"}};
+                         })},
+                {"File",
+                 [this]
+                 {
+                     return rap::menu{{.label = _("Open Repository…"),
+                                       .action = [this] { new_tab(); },
+                                       .shortcut = "Ctrl+O",
+                                       .enabled = takes_tabs()}};
+                 }},
+                {"Edit", row_action(
+                             [](log_tab& t)
+                             {
+                                 return rap::menu{{.label = _("Find…"),
+                                                   .action = [&t] { t.focus_filter(); },
+                                                   .shortcut = "Ctrl+F"}};
+                             })},
+                {_("View"), row_action(
+                                [](log_tab& t)
+                                {
+                                    auto m = t.view_menu();
+                                    m.insert(m.begin(), {{.label = _("Refresh"),
+                                                          .action = [&t] { t.reload(); },
+                                                          .shortcut = "Ctrl+R"},
+                                                         {.label = _("Walk Behavior"),
+                                                          .children = t.walk_menu()},
+                                                         rap::menu_item::separator()});
+                                    return m;
+                                })},
+                {_("Git"), row_action([](log_tab& t) { return t.git_menu(); })},
+                {"Help",
+                 [] { return rap::menu{{.label = _("Tortilla Help"), .action = open_help}}; }},
+            })
+#endif
             .tabs(layout::document_tabs{}
                       .on_select([this](const std::string& id) { show_tab(id); })
                       .on_close([this](const std::string& id) { close_tab(id); })
@@ -175,6 +218,12 @@ void log_window::build(std::unique_ptr<log_tab> first, std::optional<placement> 
                                   { return receive(t); })
                       .bind(strip_)));
     log_windows()[window_.get()] = this;
+#ifdef __APPLE__
+    window_->on_files_dropped([this](const std::vector<std::string>& paths)
+                              {
+                                  for (const auto& path : paths) open_in_tab(path);
+                              });
+#endif
     // The first tab's icon; its app id is the window's from the start, and
     // never changed after (as other tabs show), as the taskbar would regroup
     // the window. What dialogs on it take, though, is the tab on show's
@@ -411,23 +460,25 @@ void log_window::new_tab()
                            [this, alive = std::weak_ptr<bool>(alive_)](const std::string& path)
                            {
                                if (!alive.lock() || !takes_tabs()) return;
-                               // One git refuses for its folder's owner: offered to trust it
-                               // first, as Tortilla does for any it's started on (main.cpp).
-                               // Not trusted: no tab, and nothing more to say.
-                               ensure_trusted(ui_, path,
-                                              [this, alive, path](bool go_on)
-                                              {
-                                                  if (!go_on || !alive.lock() || !takes_tabs())
-                                                      return;
-                                                  auto opened = open_tab(path);
-                                                  if (!opened)
-                                                      show_message(
-                                                          ui_, window_.get(),
-                                                          {.icon = rap::message_spec::icon::error,
-                                                           .title = _("Open Repository"),
-                                                           .text = opened.error()});
-                                              });
+                               open_in_tab(path);
                            });
+}
+
+void log_window::open_in_tab(const std::string& path)
+{
+    if (!takes_tabs()) return;
+    // Dropping a folder follows the same trust check as choosing it.
+    ensure_trusted(ui_, path,
+                   [this, alive = std::weak_ptr<bool>(alive_), path](bool go_on)
+                   {
+                       if (!go_on || !alive.lock() || !takes_tabs()) return;
+                       auto opened = open_tab(path);
+                       if (!opened)
+                           show_message(ui_, window_.get(),
+                                        {.icon = rap::message_spec::icon::error,
+                                         .title = _("Open Repository"),
+                                         .text = opened.error()});
+                   });
 }
 
 bool log_window::close_tab(const std::string& id)

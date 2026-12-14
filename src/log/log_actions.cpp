@@ -1554,6 +1554,25 @@ void log_tab::fetch_after_forge(const std::string& remote)
     sync(remote);
 }
 
+#ifdef __APPLE__
+rap::menu log_tab::git_menu()
+{
+    const bool worktree = !repo_.workdir().empty();
+    return {
+        {.label = _("Commit…"),
+         .action = [this] { keep_dialog(commit_window::open(ui_, {repo_.workdir()})); },
+         .shortcut = "Ctrl+K",
+         .enabled = worktree},
+        rap::menu_item::separator(),
+        {.label = _("Fetch"), .action = [this] { sync(); }, .enabled = !syncing_},
+        {.label = _("Pull…"), .action = [this] { keep_pull_dialog(); }, .enabled = worktree},
+        {.label = _("Push…"),
+         .action = [this] { keep_dialog(push_dialog::open(ui_, repo_.workdir())); },
+         .enabled = worktree},
+    };
+}
+#endif
+
 void log_tab::keep_pull_dialog()
 {
     keep_dialog(pull_fetch_dialog::open(ui_, repo_.workdir(), true));

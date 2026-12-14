@@ -190,6 +190,16 @@ The app uses the same Git commands as the other platforms, including
 For a local build, use the path to `build/bin/Tortilla.app` under the
 Tortilla checkout.
 
+Drop a repository or file on the log to open it in a tab. Drag a tab
+to reorder it, move it to another log window or open it in a new window.
+Use ⌘O to open a repository, ⌘F to filter the log, ⌘R to refresh and
+⌘K to open Commit. Press ⌘Return to commit. ⌘W closes the current tab
+and ⇧⌘W closes the whole window. Use ⌘, to open Settings from the log
+or welcome window and choose **Follow system**, **Light** or **Dark**.
+
+When dragging commits onto another branch, hold Option to copy them.
+To use an external merge tool, choose it in **Settings > Diff Viewer**.
+
 ### Windows
 
 Install Visual Studio 2022 17.9 or later (tested; older 2022 releases untested),
