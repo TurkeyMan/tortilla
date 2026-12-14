@@ -1,14 +1,17 @@
 #include "diff_tests.h"
 
 #include "git/diff_model.h"
+#include "git/patch_text.h"
 #include "test_support.h"
+#include "ui/diff_view.h"
+#include "ui/repo_icon.h"
 
 #include <filesystem>
 #include <fstream>
 
 namespace tortilla::test
 {
-void run_diff_tests(const std::string& scratch)
+void run_diff_tests(rap::ui& ui, const std::string& scratch)
 {
     const std::string dir = scratch + "/diff-view";
     std::filesystem::create_directories(rap::sys::path_from_utf8(dir));
@@ -61,6 +64,41 @@ void run_diff_tests(const std::string& scratch)
           "diff: context expansions meet once");
     gap.reveal(-30, false);
     check(gap.hidden() == 17, "diff: shrinking one edge leaves the other in place");
+    // Use the same viewport and keyboard commands as the two diff windows.
+    {
+        diff_view view(ui);
+        using namespace rap::layout;
+        auto w = create_window(ui, window{"Diff", {canvas{}.focusable(true).bind(view.canvas)}});
+        view.attach();
+        view.set(std::move(model), dir, {});
+        auto all = [&]
+        {
+            view.key({.key = rap::key::character, .codepoint = 'a', .modifiers = rap::mod_ctrl});
+            return view.selection();
+        };
+        view.fold_all(true);
+        check(all() == "a file.txt", "diff: collapse all leaves the file heading");
+        view.find("INSERTED", false, 0);
+        check(view.selection() == "inserted" && all().contains("inserted"),
+              "diff: Find opens folded sections");
+        view.key({.key = rap::key::left});
+        check(!all().contains("inserted") && all().contains("🥕"),
+              "diff: fold just the current hunk");
+        view.key({.key = rap::key::right});
+        view.move(-1, false);
+        check(all().contains("inserted") && !all().contains("row 15\n"),
+              "diff: return to the first change");
+        view.key({.key = rap::key::character, .codepoint = '+'});
+        check(all().contains("row 15\n") && !all().contains("row 21\n"),
+              "diff: reveal ten lines around a hunk");
+        view.key({.key = rap::key::character, .codepoint = '-'});
+        check(!all().contains("row 15\n"), "diff: remove extra context");
+        view.full_file();
+        check(all().contains("row 21\n") && all().ends_with("row 60"),
+              "diff: full file includes trailing context");
+        view.full_file();
+        check(!all().contains("row 21\n"), "diff: toggle back to changes");
+    }
     auto show = parse_diff(git({"show", "--format=fuller", "HEAD"}));
     check(!show.preamble.empty() && show.files.size() == 1,
           "diff: git show retains the commit message");
@@ -70,6 +108,19 @@ void run_diff_tests(const std::string& scratch)
     check(staged.files.size() == 2 && staged.files[1].added == 1 &&
               staged.files[1].old_id.empty() && staged.files[1].hunks[0].lines.back().new_line == 0,
           "diff: new file and no-newline marker");
+    git({"reset", "-q", "HEAD"});
+    std::ofstream(path, std::ios::binary) << "  " << changed;
+    auto normal = patch_in_process(dir, {"diff", "HEAD"});
+    auto ignored = patch_in_process(dir, {"diff", "HEAD"}, true);
+    check(normal && !normal->empty() && ignored && ignored->empty(),
+          "diff: libgit2 can ignore whitespace without git");
+    std::ofstream(path, std::ios::binary).write("a\0b", 3);
+    git({"add", "."});
+    const auto binary = parse_diff(git({"diff", "--cached"}));
+    check(binary.files.size() == 2 && binary.files[0].name == "a file.txt" &&
+              binary.files[0].hunks.empty() && !binary.files[1].hunks.empty() &&
+              !binary.files[0].metadata.empty(),
+          "diff: retain binary file notices");
     check(parse_diff("diff --cc foo\n@@@\n").files.empty() &&
               parse_diff("diff --git a/a b/a\n@@ broken\n").files.empty(),
           "diff: combined and malformed patches use the text viewer");

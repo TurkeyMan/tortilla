@@ -191,6 +191,7 @@ add_library(tortilla_app STATIC
     src/ui/busy_pointer.cpp
     src/ui/progress_dialog.cpp
     src/ui/diff_window.cpp
+    src/ui/diff_view.cpp
     src/ui/settings_dialog.cpp
     src/shell/menu_icons.cpp
     src/forge/avatars.cpp
