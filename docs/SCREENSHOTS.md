@@ -5,28 +5,37 @@ link to them from another site. The website and README use the same files.
 
 | View | Windows | GTK 4 | Qt 6 |
 | --- | --- | --- | --- |
-| Commit log | [Windows log](https://tortillagit.org/assets/shot-windows-log.webp) | [GTK log](https://tortillagit.org/assets/shot-gtk4-log.webp) | [Qt log](https://tortillagit.org/assets/shot-qt6-log.webp) |
-| Commit dialog | | [Commit](https://tortillagit.org/assets/shot-gtk4-commit.webp) | |
-| Blame | | [Blame](https://tortillagit.org/assets/shot-gtk4-blame.webp) | |
-| Account settings | | [Accounts](https://tortillagit.org/assets/shot-gtk4-accounts.webp) | |
-| Pull requests on branches | | | [PR labels](https://tortillagit.org/assets/shot-qt6-prs.webp) |
-| Create pull request | | | [Create PR](https://tortillagit.org/assets/shot-qt6-pullrequest.webp) |
+| Commit log | [Windows log](https://tortillagit.org/screenshots/log-windows.webp) | [GTK log](https://tortillagit.org/screenshots/log-linux-gtk4.webp) | [Qt log](https://tortillagit.org/screenshots/log-linux-qt6.webp) |
+| Commit dialog | | [Commit](https://tortillagit.org/screenshots/commit-linux-gtk4.webp) | |
+| Blame | | [Blame](https://tortillagit.org/screenshots/blame-linux-gtk4.webp) | |
+| Account settings | | [Accounts](https://tortillagit.org/screenshots/accounts-linux-gtk4.webp) | |
+| Pull requests on branches | | | [PR labels](https://tortillagit.org/screenshots/pr-status-linux-qt6.webp) |
+| Create pull request | | | [Create PR](https://tortillagit.org/screenshots/create-pr-linux-qt6.webp) |
 
 ## Updating a screenshot
 
-Replace the corresponding WebP file in the website's `public/assets/`
-directory. Keep the filename and show the same view and toolkit. For example,
-replacing `shot-windows-log.webp` updates the main README screenshot and the
-Windows log on the website. No README edit is needed.
+Replace the WebP in the site's `public/screenshots/` directory. For example,
+`log-windows.webp` supplies both the Windows log on the site and the README.
+Keep the same view, platform and preferably dimensions. Check captions and
+alt text if the content changes. Caches can delay updates.
 
-Keep the same dimensions where practical to avoid layout shifts while the
-page loads. If the content changes, check the caption and alt text. The site
-allows four hours of caching, and image proxies may keep older copies longer.
+## Naming and platform selection
 
-## Adding a view
+Use `https://tortillagit.org/screenshots/<view>-<platform>.webp`.
 
-Use `https://tortillagit.org/assets/shot-<toolkit>-<view>.webp` with lowercase
-names. Use `windows`, `gtk4` or `qt6` for the existing toolkits. Reuse the
-same view name across toolkits and add the link to the table above.
-Keep dates, versions and dimensions out of the URL. Preserve published paths
-so existing embeds keep working.
+- Views are `log`, `commit`, `blame`, `accounts`, `pr-status` (branch labels)
+  and `create-pr` (the dialog).
+- Platforms are `windows`, `linux-gtk4`, `linux-qt6` and `linux-gtk3`.
+- Use lowercase and hyphens. Leave versions, dates and dimensions out.
+
+To add a Windows commit screenshot, drop `commit-windows.webp` into that
+directory and add its link above. The site checks for matching variants
+when a screenshot approaches the viewport. Windows prefers Windows. Linux
+keeps the view's default Linux toolkit when available, then tries GTK 4,
+Qt 6 and GTK 3. If there is no match, the site shows another platform's
+capture of the same view. Unknown platforms and browsers without JavaScript
+use the page defaults.
+
+External embeds, including the README, use a fixed platform URL. Retain the
+old `/assets/shot-*.webp` copies for legacy links. Only the new URLs track
+future replacements.
