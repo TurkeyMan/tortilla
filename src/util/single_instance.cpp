@@ -14,7 +14,7 @@
 #include <fcntl.h>
 #include <poll.h>
 #include <sys/file.h>
-#include <sys/socket.h>
+#include "util/unix_socket.h"
 #include <sys/stat.h>
 #include <sys/un.h>
 #include <unistd.h>
@@ -516,7 +516,7 @@ struct host::impl
             const int r = ::poll(p, 2, -1);
             if (r < 0 && errno == EINTR) continue;
             if (r < 0 || p[1].revents) return;
-            const int c = ::accept4(listener, nullptr, nullptr, SOCK_CLOEXEC | SOCK_NONBLOCK);
+            const int c = ipc::accept_client(listener);
             if (c < 0) continue;
             serve_one(c);
             ::close(c);
@@ -543,7 +543,7 @@ sent send(const std::string& endpoint, std::string_view message, std::chrono::mi
 {
     sockaddr_un addr;
     if (!address_of(endpoint, addr)) return sent::no_host;
-    const int s = ::socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
+    const int s = ipc::stream(true);
     if (s < 0) return sent::failed;
     struct closer
     {
@@ -592,7 +592,7 @@ std::unique_ptr<host> host::claim(const std::string& endpoint, std::chrono::mill
     i->lock = ::open(lock.c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0600);
     if (i->lock < 0 || ::flock(i->lock, LOCK_EX | LOCK_NB) != 0) return nullptr;
     if (::pipe2(i->wake, O_CLOEXEC) != 0) return nullptr;
-    i->listener = ::socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    i->listener = ipc::stream();
     if (i->listener < 0) return nullptr;
     ::unlink(endpoint.c_str());  // a host before ours, gone (the lock says so)
     if (::bind(i->listener, reinterpret_cast<sockaddr*>(&addr), sizeof addr) != 0 ||
