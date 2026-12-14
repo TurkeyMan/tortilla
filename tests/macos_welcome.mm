@@ -25,8 +25,8 @@ int main(int argc, char** argv)
             {
                 NSView* content = NSApp.orderedWindows.firstObject.contentView;
                 if (![button(content, @"Open repository...") isEnabled] ||
-                    ![button(content, @"Clone...") isEnabled] ||
-                    ![button(content, @"Settings...") isEnabled] || !(*ui)->save_snapshot(argv[1]))
+                    ![button(content, @"Clone...") isEnabled] || button(content, @"Settings...") ||
+                    !(*ui)->save_snapshot(argv[1]))
                     return (*ui)->quit(4);
                 auto* app = [NSApp.mainMenu itemAtIndex:0].submenu;
                 auto* file = [NSApp.mainMenu itemWithTitle:@"File"].submenu;

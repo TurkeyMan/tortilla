@@ -1584,8 +1584,10 @@ rap::menu log_tab::view_menu()
                {
                    if (host_) host_->show_patch(!host_->patch_shown());
                }),
+#ifndef __APPLE__
         rap::menu_item::separator(),
         {.label = _("_Settings..."), .action = [this] { open_settings(settings_page::general); }},
+#endif
     };
 }
 

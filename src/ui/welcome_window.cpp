@@ -93,7 +93,9 @@ void welcome_window::build()
                 hbox{
                     button{_("_Open repository...")}.on_click([this] { open_repository(); }),
                     button{_("_Clone...")}.on_click(clone),
+#ifndef __APPLE__
                     button{_("_Settings...")}.on_click(settings),
+#endif
                     spacer{},
                 },
                 separator{},

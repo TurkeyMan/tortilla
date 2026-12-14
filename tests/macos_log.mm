@@ -166,6 +166,15 @@ int main(int argc, char** argv)
                     if (![[git itemWithTitle:@"Commit…"].keyEquivalent isEqual:@"k"] ||
                         ![git itemWithTitle:@"Fetch"].enabled)
                         return (*ui)->quit(14);
+                    auto* app = [NSApp.mainMenu itemAtIndex:0].submenu;
+                    auto* settings = [app itemWithTitle:@"Settings…"];
+                    if (![settings.keyEquivalent isEqual:@","] ||
+                        settings.keyEquivalentModifierMask != NSEventModifierFlagCommand)
+                        return (*ui)->quit(16);
+                    for (NSMenuItem* menu in NSApp.mainMenu.itemArray)
+                        if (menu.submenu != app && ([menu.submenu itemWithTitle:@"Settings..."] ||
+                                                    [menu.submenu itemWithTitle:@"Settings…"]))
+                            return (*ui)->quit(16);
                     if (!drag_commit(c.commits)) return (*ui)->quit(12);
                     initial_height = c.split.arrangedSubviews.firstObject.frame.size.height;
                     [c.split setPosition:initial_height - 28 ofDividerAtIndex:0];
