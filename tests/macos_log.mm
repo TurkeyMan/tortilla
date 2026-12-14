@@ -220,10 +220,20 @@ int main(int argc, char** argv)
                     // Drag below the old minimum. AppKit must keep both lists
                     // and the search field usable, and wrap the status.
                     [window setContentSize:NSMakeSize(659, 358)];
-                    [window.contentView layoutSubtreeIfNeeded];
+                    // AppKit updates the tables' visible rects on the next
+                    // event loop turn, after enforcing the minimum size.
+                    break;
+                case 7:
                     if (NSWidth(c.search.bounds) < 100 || NSHeight(c.commits.visibleRect) < 40 ||
                         NSHeight(c.files.visibleRect) < 40 || NSHeight(c.status.bounds) < 28)
+                    {
+                        std::fprintf(stderr,
+                                     "Log after resize: search %.0f, commits %.0f, "
+                                     "files %.0f, status %.0f\n",
+                                     NSWidth(c.search.bounds), NSHeight(c.commits.visibleRect),
+                                     NSHeight(c.files.visibleRect), NSHeight(c.status.bounds));
                         return (*ui)->quit(15);
+                    }
                     [window performClose:nil];
                     (*ui)->quit();
                     break;
