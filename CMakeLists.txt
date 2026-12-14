@@ -423,7 +423,7 @@ if(RAPPORT_STATIC AND TARGET rapport::backend_null)
 endif()
 
 if(APPLE AND RAPPORT_STATIC)
-    foreach(test welcome log)
+    foreach(test welcome log windows)
         add_executable(tortilla-${test}-test tests/macos_${test}.mm
                        ${CMAKE_CURRENT_BINARY_DIR}/builtin_backends.cpp)
         set_target_properties(tortilla-${test}-test PROPERTIES OBJCXX_STANDARD 23)

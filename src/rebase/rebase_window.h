@@ -103,10 +103,6 @@ private:
     rap::check* preserve_merges_ = nullptr;
     rap::check* force_ = nullptr;
     rap::tabs* tabs_ = nullptr;
-    rap::widget* revision_page_ = nullptr;
-    rap::widget* conflict_page_ = nullptr;
-    rap::widget* message_page_ = nullptr;
-    rap::widget* log_page_ = nullptr;
     rap::text_view* message_ = nullptr;
     rap::text_view* log_ = nullptr;
     rap::progress_bar* progress_ = nullptr;
