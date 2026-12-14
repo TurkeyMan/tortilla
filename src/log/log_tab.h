@@ -461,6 +461,9 @@ private:
     void copy_to_clipboard(const std::vector<size_t>& rows, int format);
     void show_branches_containing(const commit&);
 
+#ifdef __APPLE__
+    rap::menu git_menu();
+#endif
     rap::menu walk_menu();
     rap::menu view_menu();
     // View Patch as it was left (log.viewPatch), opened once the log has

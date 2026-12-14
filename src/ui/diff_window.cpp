@@ -1,4 +1,5 @@
 #include "diff_window.h"
+#include "diff_view.h"
 
 #include "git/command.h"
 #include "git/git_install.h"
@@ -10,9 +11,11 @@
 
 #include <rapport/sys.h>
 
+#include <algorithm>
 #include <cctype>
 #include <cstdio>
 #include <memory>
+#include <thread>
 
 namespace tortilla
 {
@@ -73,7 +76,8 @@ std::vector<size_t> find_all(const std::string& text, const std::string& needle,
         for (char& c : s) c = char(std::tolower(static_cast<unsigned char>(c)));
         return s;
     };
-    const std::string hay = match_case ? text : fold(text), pin = match_case ? needle : fold(needle);
+    const std::string hay = match_case ? text : fold(text),
+                      pin = match_case ? needle : fold(needle);
     for (size_t at = hay.find(pin); at != std::string::npos; at = hay.find(pin, at + 1))
         out.push_back(at);
     return out;
@@ -89,6 +93,7 @@ public:
     diff_window(rap::ui& ui, std::string title, std::function<void()> on_closed,
                 std::function<void(rap::window*)> save)
         : ui_(ui)
+        , view_(ui)
         , title_(std::move(title))
         , on_closed_(std::move(on_closed))
         , save_(std::move(save))
@@ -112,6 +117,57 @@ public:
             window{
                 rap::i18n::format(_("{0} - Tortilla"), title_),
                 {vbox{
+                    hbox{
+                        hbox{
+                            button{_("↑")}
+                                .tooltip(_("Previous hunk (P)"))
+                                .on_click(with([](diff_window& w) { w.view_.move(-1, false); })),
+                            button{_("↓")}
+                                .tooltip(_("Next hunk (N)"))
+                                .on_click(with([](diff_window& w) { w.view_.move(1, false); })),
+                            menu_button{_("Sections")}.on_menu(
+                                [with]
+                                {
+                                    return rap::menu{
+                                        {.label = _("Previous file (Shift+P)"),
+                                         .action =
+                                             with([](diff_window& w) { w.view_.move(-1, true); })},
+                                        {.label = _("Next file (Shift+N)"),
+                                         .action =
+                                             with([](diff_window& w) { w.view_.move(1, true); })},
+                                        {.label = _("Toggle full file (F)"),
+                                         .action =
+                                             with([](diff_window& w) { w.view_.full_file(); })},
+                                        rap::menu_item::separator(),
+                                        {.label = _("Collapse all"),
+                                         .action =
+                                             with([](diff_window& w) { w.view_.fold_all(true); })},
+                                        {.label = _("Expand all"),
+                                         .action =
+                                             with([](diff_window& w) { w.view_.fold_all(false); })},
+                                    };
+                                }),
+                        }
+                            .handle(sections_),
+                        spacer{},
+                        check{_("Wrap lines"), true}.bind(wrap_).on_toggled(
+                            [weak](bool on)
+                            {
+                                if (auto w = weak.lock()) w->view_.set_wrap(on);
+                            }),
+                        check{_("Ignore whitespace")}.bind(ignore_).on_toggled(
+                            [weak](bool)
+                            {
+                                if (auto w = weak.lock()) w->load();
+                            }),
+                        check{_("Raw patch")}.bind(raw_).on_toggled(
+                            [weak](bool)
+                            {
+                                if (auto w = weak.lock()) w->display();
+                            }),
+                    }
+                        .handle(toolbar_),
+                    canvas{}.focusable(true).bind(view_.canvas).stretch(),
                     text_view{}.read_only().monospace().wrap(false).bind(text_).stretch(),
                     hbox{
                         label{_("Find:")},
@@ -135,7 +191,6 @@ public:
                                 }),
                         label{""}.bind(count_).width(12_ch),
                     }
-                        .margins()  // the window has none, so the text sits flush as in an editor
                         .handle(find_bar_),
                 }}}
                 .menu_bar({
@@ -174,9 +229,9 @@ public:
                          };
                      }},
                 })
-                .margins(false)
                 .size(120_ch, 45_lines));
 
+        view_.attach();
         find_bar_->set_visible(false);
         window_->on_key(
             [weak](const rap::key_event& e)
@@ -193,46 +248,26 @@ public:
 
         self_ = self;  // alive until closed
         settings::get().restore_window(key_, *window_);
-        if (git_args.empty())
-        {
-            set(title_, {}, false);
-            window_->show();
-            return;
-        }
-        // Without git, libgit2's patch.
-        if (!git_installed())
-            if (auto text = patch_in_process(dir, git_args))
-            {
-                set(title_, std::move(*text), true);
-                window_->show();
-                return;
-            }
-        // The window comes up at once and git fills it in: a big commit's
-        // diff can take a while. The process dies with the window.
-        text_->set_text(_("Loading…"), {});
+        request(title_, dir, git_args);
         window_->show();
-        git_ = git_process::start(
-            ui_, dir, git_args,
-            [weak](const std::string& chunk)
-            {
-                if (auto s = weak.lock()) s->loading_ += chunk;
-            },
-            [weak](int code)
-            {
-                if (auto s = weak.lock()) s->loaded(code);
-            },
-            git_output::stdout_only);
     }
 
-    // What's shown, and the title over it; `diff` colours it as one.
-    void set(const std::string& title, std::string text, bool diff)
+    void request(const std::string& title, const std::string& dir,
+                 const std::vector<std::string>& args)
     {
-        if (title != title_) window_->set_title(rap::i18n::format(_("{0} - Tortilla"), title));
+        if (title_ != title) window_->set_title(rap::i18n::format(_("{0} - Tortilla"), title));
         title_ = title;
-        content_ = std::move(text);
-        text_->set_text(content_,
-                        diff ? diff_spans(content_) : std::vector<rap::text_view::span>{});
-        if (find_shown_) search();
+        dir_ = dir;
+        args_ = args;
+        content_.clear();
+        blank_ = false;
+        view_.set({}, {}, {});
+        toolbar_->set_visible(false);
+        view_.canvas->set_visible(false);
+        text_->set_visible(true);
+        text_->set_text(args_.empty() ? "" : _("Loading…"), {});
+        matches_.clear();
+        load();
     }
 
     // Where the window's place is kept: View Patch's apart from the rest.
@@ -247,13 +282,95 @@ public:
     std::function<void(settings_changes&)> closing_choices;
 
 private:
-    void loaded(int code)
+    // The log can change selection while git or the patch parser is still
+    // running. Only the latest request can update this window.
+    void load()
     {
-        git_.reset();
-        std::string text = std::move(loading_);
-        loading_.clear();
-        // git diff --no-index (two files) exits 1 when they differ.
-        set(title_, std::move(text), code == 0 || code == 1);
+        if (pending_) pending_->cancel();
+        pending_.reset();
+        if (args_.empty()) return;
+        auto task = pending_ = std::make_shared<git_canceller>();
+        auto weak = weak_from_this();
+        std::thread(
+            [weak, task, &ui = ui_, dir = dir_, args = args_, ignore = ignore_->checked()]
+            {
+                auto cmd = args.begin();
+                if (*cmd == "--literal-pathspecs") ++cmd;
+                const bool can_ignore = cmd != args.end() && (*cmd == "diff" || *cmd == "show");
+                const bool no_index = args.size() == 5 && args[0] == "diff" &&
+                                      args[1] == "--no-index" && args[2] == "--";
+                std::string old_path = no_index ? args[3] : "";
+                auto run = [&](bool spaces)
+                {
+                    if (!git_installed())
+                    {
+                        if (auto text = patch_in_process(dir, args, spaces))
+                            return git_result{.exit_code = 0, .output = std::move(*text)};
+                    }
+                    auto options = args;
+                    if (spaces)
+                        options.insert(options.begin() + (cmd - args.begin()) + 1,
+                                       "--ignore-all-space");
+                    return run_git(dir, options, git_output::stdout_only, *task,
+                                   git_prompts::never);
+                };
+                auto valid = [&](const git_result& r)
+                { return r.ok() || (no_index && r.exit_code == 1); };
+                auto original = run(false);
+                if (task->cancelled()) return;
+                auto filtered = ignore && can_ignore ? run(true) : git_result{};
+                const auto& patch = ignore && can_ignore ? filtered : original;
+                auto model = valid(patch) ? parse_diff(patch.output) : diff_model{};
+                load_diff_images(model, dir, *task, old_path, no_index ? args[4] : "");
+                if (task->cancelled() || weak.expired()) return;
+                bool blank = ignore && can_ignore && valid(patch) &&
+                             patch.output.find("diff --git ") == std::string::npos;
+                ui.post(
+                    [weak, task, old_path = std::move(old_path), model = std::move(model),
+                     text = std::move(original.output), can_ignore, blank]() mutable
+                    {
+                        auto s = weak.lock();
+                        if (!s || s->pending_ != task) return;
+                        s->pending_.reset();
+                        s->content_ = std::move(text);
+                        s->blank_ = blank;
+                        // A whitespace toggle leaves the old patch on screen while git runs.
+                        // Keep it behind the empty-state text too, so toggling back restores it.
+                        const bool refresh = !s->view_.empty();
+                        if (!refresh)
+                            s->view_.set(std::move(model), s->dir_, std::move(old_path));
+                        else if (!blank)
+                            s->view_.refilter(std::move(model));
+                        s->toolbar_->set_visible(!s->view_.empty() || blank);
+                        s->can_ignore_ = can_ignore;
+                        s->display(!refresh);
+                    });
+            })
+            .detach();
+    }
+
+    bool structured() const { return !blank_ && !raw_->checked() && !view_.empty(); }
+    void display(bool reveal_match = true)
+    {
+        const bool review = structured();
+        sections_->set_visible(review);
+        wrap_->set_visible(review);
+        ignore_->set_visible(can_ignore_ && !raw_->checked());
+        text_->set_visible(!review);
+        view_.canvas->set_visible(review);
+        if (!review)
+        {
+            if (blank_ && !raw_->checked())
+                text_->set_text(_("No changes ignoring whitespace"), {});
+            else
+                text_->set_text(content_, diff_spans(content_));
+        }
+        if (find_shown_)
+            search(reveal_match);
+        else if (review)
+            view_.canvas->focus();
+        else
+            text_->focus();
     }
 
     bool key(const rap::key_event& e)
@@ -270,7 +387,10 @@ private:
         {
             find_shown_ = false;
             find_bar_->set_visible(false);
-            text_->focus();
+            if (structured())
+                view_.canvas->focus();
+            else
+                text_->focus();
             return true;
         }
         if (ctrl && e.key == key::character) switch (e.codepoint)
@@ -279,15 +399,27 @@ private:
             case 's': save_as(); return true;
             case 'w': close(); return true;
             }
+        if (structured() && view_.canvas->has_focus()) return view_.key(e);
         return false;
     }
 
     void show_find()
     {
         // A selection seeds the search, as in most editors.
-        auto [a, b] = text_->selection();
-        if (b > a && b - a < 200 && content_.find('\n', a) >= b)
-            query_->set_text(content_.substr(a, b - a));
+        if (structured())
+        {
+            auto selected = view_.selection();
+            if (!selected.empty() && selected.size() < 200 &&
+                selected.find('\n') == std::string::npos)
+                query_->set_text(selected);
+        }
+        else
+        {
+            auto [a, b] = text_->selection();
+            if (!blank_ && b > a && b - a < 200 && b <= content_.size() &&
+                content_.find('\n', a) >= b)
+                query_->set_text(content_.substr(a, b - a));
+        }
         find_shown_ = true;
         find_bar_->set_visible(true);
         query_->focus();
@@ -296,9 +428,13 @@ private:
 
     // Re-runs the search for the query and selects the first match at or
     // after the caret: find as you type.
-    void search()
+    void search(bool reveal_match = true)
     {
-        matches_ = find_all(content_, query_->text(), match_case_->checked());
+        if (structured())
+            return count_->set_text(
+                view_.find(query_->text(), match_case_->checked(), 0, reveal_match));
+        matches_ = find_all(blank_ && !raw_->checked() ? std::string() : content_, query_->text(),
+                            match_case_->checked());
         current_ = -1;
         if (matches_.empty())
         {
@@ -319,6 +455,8 @@ private:
             show_find();
             return;
         }
+        if (structured())
+            return count_->set_text(view_.find(query_->text(), match_case_->checked(), by));
         if (matches_.empty()) search();
         if (matches_.empty()) return;
         const int n = int(matches_.size());
@@ -335,6 +473,7 @@ private:
 
     void save_as()
     {
+        if (pending_) return;
         if (save_) return save_(window_.get());
         rap::file_dialog_spec spec;
         spec.mode = rap::file_dialog_spec::mode::save;
@@ -376,7 +515,8 @@ private:
     {
         if (closed_) return;
         closed_ = true;
-        git_.reset();  // stops a diff still loading
+        if (pending_) pending_->cancel();
+        pending_.reset();
         settings_changes own;
         settings_changes& choices = together ? *together : own;
         choices.save_window(key_, *window_);
@@ -388,9 +528,13 @@ private:
     }
 
     rap::ui& ui_;
-    std::string title_, content_;
-    std::string loading_;  // git's output so far
-    std::shared_ptr<git_process> git_;
+    diff_view view_;
+    std::string title_, content_, dir_;
+    std::vector<std::string> args_;
+    std::shared_ptr<git_canceller> pending_;
+    rap::widget *toolbar_ = nullptr, *sections_ = nullptr;
+    rap::check *wrap_ = nullptr, *ignore_ = nullptr, *raw_ = nullptr;
+    bool blank_ = false, can_ignore_ = false;
     std::function<void()> on_closed_;
     std::function<void(rap::window*)> save_;
     std::unique_ptr<rap::window> window_;
@@ -417,7 +561,7 @@ void show_unified_diff(rap::ui& ui, const std::string& title, const std::string&
 }
 
 patch_viewer open_patch_viewer(rap::ui& ui, const std::string& title,
-                                std::function<void(settings_changes&)> closed)
+                               std::function<void(settings_changes&)> closed)
 {
     auto w = std::make_shared<diff_window>(ui, title, nullptr, nullptr);
     w->closing_choices = std::move(closed);
@@ -425,9 +569,10 @@ patch_viewer open_patch_viewer(rap::ui& ui, const std::string& title,
     w->open({}, {});
     std::weak_ptr<diff_window> weak = w;
     return {.show =
-                [weak](const std::string& title, std::string text)
+                [weak](const std::string& title, const std::string& dir,
+                       const std::vector<std::string>& args)
             {
-                if (auto s = weak.lock()) s->set(title, std::move(text), true);
+                if (auto s = weak.lock()) s->request(title, dir, args);
             },
             .close =
                 [weak]
@@ -439,8 +584,7 @@ patch_viewer open_patch_viewer(rap::ui& ui, const std::string& title,
             {
                 if (auto s = weak.lock()) s->close(&choices);
             },
-            .window =
-                [weak]() -> rap::window*
+            .window = [weak]() -> rap::window*
             {
                 auto s = weak.lock();
                 return s ? s->frame() : nullptr;

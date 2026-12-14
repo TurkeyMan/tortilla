@@ -12,6 +12,7 @@ namespace tortilla
 
 // nullopt for commands it doesn't make, or revisions that don't resolve.
 std::optional<std::string> patch_in_process(const std::string& dir,
-                                            const std::vector<std::string>& args);
+                                            const std::vector<std::string>& args,
+                                            bool ignore_space = false);
 
 }  // namespace tortilla

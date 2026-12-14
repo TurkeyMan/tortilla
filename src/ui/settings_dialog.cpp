@@ -12,6 +12,9 @@
 #include "shell/fm_actions.h"
 #include "shell/menu_icons.h"
 #include "shell/menu_table.h"
+#ifdef __APPLE__
+#include <rapport/shell.h>
+#endif
 #include "ui/accounts_page.h"
 #include "ui/git_missing.h"
 #include "ui/modal_dialogs.h"
@@ -64,6 +67,7 @@ constexpr action_icon_style k_icon_styles[] = {action_icon_style::document,
 struct state
 {
     rap::ui* ui = nullptr;
+    std::unique_ptr<class menu_entries> menu_entries;  // the window detaches its list first
     std::unique_ptr<rap::window> window;
     // Appearance, in k_appearance_choices' order; shown live as it's
     // chosen, and back as saved on Cancel.
@@ -100,7 +104,6 @@ struct state
     std::vector<detected_merge_tool> merge_tools;
     int merge_custom_index() const { return int(merge_tools.size()); }
     // Context Menu: where each entry shows, and the options below it.
-    std::unique_ptr<class menu_entries> menu_entries;
     rap::list* menu_list = nullptr;
     rap::drop_down* menu_shows = nullptr;
     rap::check* hide_outside = nullptr;
@@ -197,12 +200,14 @@ rap::node general_page(std::shared_ptr<state> st)
                                                                    show_git_missing(
                                                                        *s->ui, s->window.get());
                                                            })})},
-              }},
+              }
+                  .align_group("general")},
         group{_("Language"),
               form{
                   {_("Language"), drop_down{languages, current_language}.bind(st->language)},
                   {"", label{_("Applies the next time Tortilla starts.")}},
-              }},
+              }
+                  .align_group("general")},
         group{_("Appearance"),
               form{
                   {_("Appearance"),
@@ -215,7 +220,8 @@ rap::node general_page(std::shared_ptr<state> st)
                                if (s && s->ui && i >= 0 && i < 3)
                                    s->ui->set_color_scheme(k_appearance_choices[i]);
                            })},
-              }},
+              }
+                  .align_group("general")},
         group{
             _("Log"),
             form{
@@ -236,8 +242,10 @@ rap::node general_page(std::shared_ptr<state> st)
                            log_open_in_setting() == log_open_in::window ? 1 : 0}
                      .bind(st->open_logs_in)},
                 {"", label{_("For logs opened from outside Tortilla (the file manager's menu, "
-                             "the command line) while a log window is open.")}},
-            }},
+                             "the command line) while a log window is open.")}
+                         .wrap()},
+            }
+                .align_group("general")},
         spacer{},
     };
 }
@@ -415,6 +423,9 @@ rap::node context_menu_page(std::shared_ptr<state> st)
                     })
                 .bind(st->menu_shows),
             spacer{},
+#ifdef __APPLE__
+            button{_("Finder Extensions...")}.on_click(rap::shell::show_finder_settings),
+#endif
             button{_("Restore defaults")}.on_click(
                 [weak, selection_changed]
                 {
@@ -528,68 +539,67 @@ rap::node diff_viewer_page(std::shared_ptr<state> st)
     return vbox{
         group{
             _("Comparing revisions"),
-            vbox{
-                form{
-                    {_("Compare with"),
-                     drop_down{choices, current}.bind(st->diff_tool_select).on_changed(chosen)},
-                    {_("Command"), entry{command}
-                                       .bind(st->diff_command)
-                                       .placeholder(_("program %base %mine"))
-                                       .visible(custom)},
-                }
-                    .align_group("diff"),
-                label{
-                    _("%base and %mine are the two sides compared: folders when a whole commit is "
-                      "compared. %bname and %yname are their names. Without placeholders the two "
-                      "sides go at the end of the command.")}
-                    .wrap()
-                    .handle(st->custom_help)
-                    .visible(custom),
-            }},
-        group{_("Comparing images"),
-              vbox{
-                  form{
-                      {_("Compare with"), drop_down{image_choices, image_current}
-                                              .bind(st->image_select)
-                                              .on_changed(image_chosen)},
-                      {_("Command"), entry{image_command()}
-                                         .bind(st->image_command)
-                                         .placeholder(_("program %base %mine"))
-                                         .visible(image_custom)},
-                  }
-                      .align_group("diff"),
-                  label{_("IfritView: a fast image viewer that compares two images side by side, "
-                          "by swipe, or "
-                          "as their difference, pixel for pixel.")}
-                      .wrap()
-                      .handle(st->ifritview_help)
-                      .visible(image_current == int(image_mode::ifritview)),
-                  label{_("Get IfritView")}
-                      .link([] { rap::sys::open_url("https://github.com/TurkeyMan/ifritview"); })
-                      .handle(st->ifritview_link)
-                      .visible(image_current == int(image_mode::ifritview) && !ifritview),
-              }},
-        group{_("Resolving conflicts"),
-              vbox{
-                  form{
-                      {_("Merge with"), drop_down{merge_choices, merge_current}
-                                            .bind(st->merge_select)
-                                            .on_changed(merge_chosen)},
-                      {_("Command"), entry{saved_merge.empty() && !st->merge_tools.empty()
-                                               ? st->merge_tools.front().command
-                                               : saved_merge}
-                                         .bind(st->merge_command)
-                                         .placeholder(_("program %base %theirs %mine %merged"))
-                                         .visible(merge_custom)},
-                  }
-                      .align_group("diff"),
-                  label{_("%base, %theirs and %mine are the conflict's three sides and %merged the "
-                          "file to save; %bname, %tname, %yname and %mname their titles. Without "
-                          "placeholders the four files go at the end.")}
-                      .wrap()
-                      .handle(st->merge_help)
-                      .visible(merge_custom),
-              }},
+            form{
+                {_("Compare with"),
+                 drop_down{choices, current}.bind(st->diff_tool_select).on_changed(chosen)},
+                {_("Command"), entry{command}
+                                   .bind(st->diff_command)
+                                   .placeholder(_("program %base %mine"))
+                                   .visible(custom)},
+                {"",
+                 label{
+                     _("%base and %mine are the two sides compared: folders when a whole commit is "
+                       "compared. %bname and %yname are their names. Without placeholders the two "
+                       "sides go at the end of the command.")}
+                     .wrap()
+                     .handle(st->custom_help)
+                     .visible(custom)},
+            }
+                .align_group("diff")},
+        group{
+            _("Comparing images"),
+            form{
+                {_("Compare with"), drop_down{image_choices, image_current}
+                                        .bind(st->image_select)
+                                        .on_changed(image_chosen)},
+                {_("Command"), entry{image_command()}
+                                   .bind(st->image_command)
+                                   .placeholder(_("program %base %mine"))
+                                   .visible(image_custom)},
+                {"",
+                 label{_("IfritView: a fast image viewer that compares two images side by side, "
+                         "by swipe, or "
+                         "as their difference, pixel for pixel.")}
+                     .wrap()
+                     .handle(st->ifritview_help)
+                     .visible(image_current == int(image_mode::ifritview))},
+                {"", label{_("Get IfritView")}
+                         .link([] { rap::sys::open_url("https://github.com/TurkeyMan/ifritview"); })
+                         .handle(st->ifritview_link)
+                         .visible(image_current == int(image_mode::ifritview) && !ifritview)},
+            }
+                .align_group("diff")},
+        group{
+            _("Resolving conflicts"),
+            form{
+                {_("Merge with"), drop_down{merge_choices, merge_current}
+                                      .bind(st->merge_select)
+                                      .on_changed(merge_chosen)},
+                {_("Command"), entry{saved_merge.empty() && !st->merge_tools.empty()
+                                         ? st->merge_tools.front().command
+                                         : saved_merge}
+                                   .bind(st->merge_command)
+                                   .placeholder(_("program %base %theirs %mine %merged"))
+                                   .visible(merge_custom)},
+                {"",
+                 label{_("%base, %theirs and %mine are the conflict's three sides and %merged the "
+                         "file to save; %bname, %tname, %yname and %mname their titles. Without "
+                         "placeholders the four files go at the end.")}
+                     .wrap()
+                     .handle(st->merge_help)
+                     .visible(merge_custom)},
+            }
+                .align_group("diff")},
         spacer{},
     };
 }
@@ -779,7 +789,11 @@ void show_settings(rap::ui& ui, rap::window* parent, const std::string& repo_dir
                     .stretch(),
                 buttons{ok, cancel},
             }}}
+#ifdef __APPLE__
+            .size(860_px, 610_px),
+#else
             .size(950_px, 650_px),
+#endif
         parent);
 
     st->window->on_finished(

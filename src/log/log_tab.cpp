@@ -465,7 +465,7 @@ std::string log_tab::repository_state() const
         const auto time = std::filesystem::last_write_time(p, ec).time_since_epoch().count();
         const auto size =
             std::filesystem::is_regular_file(status) ? std::filesystem::file_size(p, ec) : 0;
-        state += rap::sys::path_to_utf8(p) + ':' + std::to_string(time) + ':' +
+        state += rap::sys::path_to_utf8(p) + ':' + std::to_string(static_cast<long long>(time)) + ':' +
                  std::to_string(size) + '\n';
     };
     for (const char* f :
@@ -983,7 +983,8 @@ void log_tab::update_status()
     s = show_summary() + " — " + s;
     if (!notice_.empty()) s = rap::i18n::format(_("{0} - {1}"), notice_, s);
     if (!forge_error_.empty()) s = forge_error_ + " — " + s;
-    if (!forge_pr_error_.empty()) s = forge_pr_error_ + " — " + s;
+    if (!forge_pr_error_.empty() && forge_pr_error_ != forge_error_)
+        s = forge_pr_error_ + " — " + s;
     page_->status->set_text(s);
 }
 
@@ -1583,8 +1584,10 @@ rap::menu log_tab::view_menu()
                {
                    if (host_) host_->show_patch(!host_->patch_shown());
                }),
+#ifndef __APPLE__
         rap::menu_item::separator(),
         {.label = _("_Settings..."), .action = [this] { open_settings(settings_page::general); }},
+#endif
     };
 }
 
