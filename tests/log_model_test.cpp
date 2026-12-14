@@ -49,6 +49,7 @@
 #include "git/worktrees.h"
 #include "i18n.h"
 #include "journal_tests.h"
+#include "diff_tests.h"
 #include "log/log_model.h"
 #include "log/ref_labels.h"
 #include "log_host_tests.h"
@@ -7379,6 +7380,7 @@ int main(int argc, char** argv)
     history_edit_tests(argv[1]);
     push_route_tests(argv[1]);
     diff_sides_tests(**ui, argv[1]);
+    tortilla::test::run_diff_tests(argv[1]);
     tortilla::test::run_journal_tests(**ui, argv[1]);
     tortilla::test::run_log_host_tests(**ui, repo);
     tortilla::test::run_azure_tests();

@@ -119,6 +119,7 @@ add_library(tortilla_git STATIC
     src/git/worktrees.cpp
     src/git/git_install.cpp
     src/git/patch_text.cpp
+    src/git/diff_model.cpp
     src/git/lfs.cpp
     src/ui/modal_dialogs.cpp
     src/git/clean.cpp
@@ -402,7 +403,8 @@ endif()
 
 add_executable(tortilla-tests tests/azure_credential_tests.cpp tests/azure_process_tests.cpp
                tests/azure_tests.cpp tests/azure_actions_tests.cpp tests/log_model_test.cpp
-               tests/journal_tests.cpp tests/raw_client.cpp tests/log_page_tests.cpp tests/log_host_tests.cpp)
+               tests/diff_tests.cpp tests/journal_tests.cpp
+               tests/raw_client.cpp tests/log_page_tests.cpp tests/log_host_tests.cpp)
 target_link_libraries(tortilla-tests PRIVATE tortilla_app rapport::rapport)
 
 add_executable(tortilla-icon-preview tools/icon_preview.cpp)
