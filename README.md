@@ -72,7 +72,13 @@ requests without leaving the log.
   worktrees and submodules, with the right questions asked when the working
   tree has changes; conflicts in your merge tool.
 - **Diff**: a built-in unified diff viewer, or your own tool (WinMerge, Beyond
-  Compare, Meld, KDiff3 and more, detected for you); images in IfritView.
+  Compare, Meld, KDiff3 and more, detected for you). Open images in IfritView.
+  In the built-in viewer, click a file or hunk heading to fold it. Click or
+  drag the gap between changes to reveal unchanged lines. Use `N` and `P` to
+  move between hunks, or hold Shift to move between files. `←` and `→` fold
+  and unfold, `+` and `-` adjust extra context and `F` toggles the full file.
+  **Raw patch** and **Save As** keep Git's original output, even when
+  **Ignore whitespace** is on.
 - **Remotes**: clone, fetch, pull and push with progress; passwords and host
   keys asked in Tortilla's own window; Git LFS.
 - **Accounts**: GitHub, GitLab, Gitea and Forgejo, each checked when you open

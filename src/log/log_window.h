@@ -196,7 +196,6 @@ private:
     // window of its own, following the selection and the tabs; whether it's
     // open is kept across runs (log.viewPatch), for every log window alike.
     std::optional<patch_viewer> patch_;
-    unsigned patch_generation_ = 0;  // drops a patch the selection has left
     rap::subscription patch_timer_;
     void update_patch();
     void close_patch(settings_changes* together = nullptr);

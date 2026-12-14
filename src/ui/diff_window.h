@@ -20,12 +20,14 @@ void show_unified_diff(rap::ui&, const std::string& title, const std::string& di
                        std::function<void(rap::window*)> save = {});
 
 // TortoiseGit's View Patch: the same window, kept open beside the log and
-// handed each selection's patch as text (the caller runs git, off the UI
-// thread). Owns itself until closed, by the user or close(), then calls
+// handed each selection's Git command. Owns itself until closed, by
+// the user or close(), then calls
 // `closed`; after that the handle does nothing.
 struct patch_viewer
 {
-    std::function<void(const std::string& title, std::string text)> show;
+    std::function<void(const std::string& title, const std::string& dir,
+                       const std::vector<std::string>& args)>
+        show;
     std::function<void()> close;
     // Close as part of its owner's settings transaction, without saving twice.
     std::function<void(settings_changes&)> close_into;
@@ -33,7 +35,7 @@ struct patch_viewer
     std::function<rap::window*()> window;
 };
 patch_viewer open_patch_viewer(rap::ui&, const std::string& title,
-                                std::function<void(settings_changes&)> closed);
+                               std::function<void(settings_changes&)> closed);
 
 // Colour spans for unified diff text: headers bold, hunks in the accent
 // colour, additions and removals in the theme's positive/negative colours.

@@ -1,8 +1,5 @@
 #include "log_window.h"
 
-#include "git/command.h"
-#include "git/git_install.h"
-#include "git/patch_text.h"
 #include "i18n.h"
 #include "log/open_repository_dialog.h"
 #include "settings.h"
@@ -15,7 +12,6 @@
 
 #include <algorithm>
 #include <map>
-#include <thread>
 
 namespace tortilla
 {
@@ -792,26 +788,7 @@ void log_window::update_patch()
             log_tab* tab = current_tab();
             if (!patch_ || !tab) return;
             log_tab::patch_source source = tab->patch_request();
-            const unsigned gen = ++patch_generation_;
-            if (source.args.empty()) return patch_->show(source.title, {});
-            std::thread(
-                [this, &ui = ui_, gen, source = std::move(source),
-                 alive = std::weak_ptr<bool>(alive_)]
-                {
-                    // libgit2's patch without git.
-                    const auto own =
-                        git_installed() ? std::nullopt : patch_in_process(source.dir, source.args);
-                    auto r = std::make_shared<git_result>(
-                        own ? git_result{.exit_code = 0, .output = *own}
-                            : run_git(source.dir, source.args, git_output::stdout_only));
-                    ui.post(
-                        [this, gen, title = source.title, r, alive]
-                        {
-                            if (!alive.lock() || !patch_ || gen != patch_generation_) return;
-                            patch_->show(title, r->ok() ? std::move(r->output) : std::string());
-                        });
-                })
-                .detach();
+            patch_->show(source.title, source.dir, source.args);
         });
 }
 
