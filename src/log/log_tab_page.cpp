@@ -51,7 +51,7 @@ rap::node log_tab::build_page()
         // Commit list, details, changed files [spec 1.2, main area]
         splitter{
             vertical,
-            list{log_model::columns(), &log_}
+            list{log_model::columns(repo_.sha256()), &log_}
                 .soft_selection()
                 .auto_scroll()
                 .bind(page_->commit_list)

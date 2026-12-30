@@ -1,6 +1,7 @@
 #include "branch_filter.h"
 
 #include "git/command.h"
+#include "git/libgit2_oid.h"
 #include "git/remotes.h"
 #include "util/strings.h"
 
@@ -195,12 +196,11 @@ bool branch_is_mine(const repo& repo, const ref& r, const oid& tip, const std::o
 {
     git_revwalk* walk = nullptr;
     if (git_revwalk_new(&walk, repo.raw()) != 0) return false;
-    git_oid t, b;
-    std::memcpy(t.id, tip.bytes.data(), tip.bytes.size());
+    git_oid t = to_git(tip), b;
     git_revwalk_push(walk, &t);
     if (base)
     {
-        std::memcpy(b.id, base->bytes.data(), base->bytes.size());
+        b = to_git(*base);
         git_revwalk_hide(walk, &b);
     }
     bool mine = false;
@@ -226,8 +226,7 @@ bool branch_is_mine(const repo& repo, const ref& r, const oid& tip, const std::o
         const git_signature* who = git_reflog_entry_committer(first);
         mine = message && std::string_view(message).starts_with("branch: Created from") && who &&
                who->email && me.matches(who->email) &&
-               std::memcmp(git_reflog_entry_id_new(first)->id, tip.bytes.data(),
-                           tip.bytes.size()) == 0;
+               to_oid(git_reflog_entry_id_new(first)) == tip;
     }
     git_reflog_free(log);
     return mine;

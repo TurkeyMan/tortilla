@@ -503,7 +503,7 @@ rap::menu blame_window::line_menu(std::optional<size_t> row)
     m.push_back({});
     if (!c.uncommitted())
     {
-        m.push_back({.label = _("Copy SHA-1"),
+        m.push_back({.label = c.hash.size() == 64 ? _("Copy SHA-256") : _("Copy SHA-1"),
                      .action = [this, hash = c.hash] { ui_.set_clipboard(hash); }});
         m.push_back({.label = _("Copy log message"),
                      .action = [this, hash = c.hash]
@@ -536,10 +536,11 @@ void blame_window::blame_previous(const blame_line& line)
 void blame_window::show_changes(const blame_line& line)
 {
     const blame_commit& c = *line.commit;
-    std::vector<std::string> revisions = c.uncommitted() ? std::vector<std::string>{"HEAD"}
-                                         : c.previous_hash.empty()
-                                             ? std::vector<std::string>{k_empty_tree, c.hash}
-                                             : std::vector<std::string>{c.hash + "^", c.hash};
+    std::vector<std::string> revisions =
+        c.uncommitted() ? std::vector<std::string>{"HEAD"}
+        : c.previous_hash.empty()
+            ? std::vector<std::string>{empty_tree(c.hash.size() == 64), c.hash}
+            : std::vector<std::string>{c.hash + "^", c.hash};
     // Both names when the commit renamed the file, so git pairs them rather
     // than calling it added.
     std::vector<std::string> files{c.uncommitted() ? path_ : line.filename};

@@ -12,6 +12,11 @@ if ! grep -q 'GTK 3 fractional scale: on' build-ci.log; then
   echo "GTK 3 fractional scale is off; install wayland-protocols in .github/ci/deps-*.sh" >&2
   exit 1
 fi
+# The packages open SHA-256 repositories: libgit2 built with them, linked in.
+if ! grep -q 'libgit2: SHA-256 repositories ON' build-ci.log; then
+  echo "libgit2 is built without SHA-256 support; configure with TORTILLA_SHA256=ON" >&2
+  exit 1
+fi
 cmake --build build-ci --parallel "$(nproc)"
 
 # The tests make their own repositories, so git needs an identity. Set for

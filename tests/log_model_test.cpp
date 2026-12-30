@@ -29,6 +29,7 @@
 #include "git/history_edit.h"
 #include "git/ignore_patterns.h"
 #include "git/lfs.h"
+#include "git/libgit2_oid.h"
 #include "git/merge_tool.h"
 #include "git/patch_serial.h"
 #include "git/pathspec_file.h"
@@ -62,10 +63,10 @@
 #include "util/entry_path.h"
 #include "util/json.h"
 #include "util/programs.h"
-#include "util/settings_format.h"
-#include "util/settings_recovery.h"
 #include "util/repo_path.h"
 #include "util/search_query.h"
+#include "util/settings_format.h"
+#include "util/settings_recovery.h"
 #include "util/sha256.h"
 #include "util/strings.h"
 #include "util/version_order.h"
@@ -3418,6 +3419,108 @@ public:
         return {7.0f * s.size(), 14};
     }
 };
+
+// A repository made with --object-format=sha256: its ids, refs, history and
+// changes as git has them.
+void sha256_repository_tests(const std::string& root)
+{
+    using namespace tortilla;
+    check(is_full_hex(std::string(40, 'a')) && is_full_hex(std::string(64, '0')) &&
+              !is_full_hex(std::string(41, 'a')) && !is_full_hex(std::string(64, 'A')) &&
+              !is_full_hex(std::string(63, 'f') + "g"),
+          "sha256: a whole hash is 40 or 64 lowercase hex digits");
+    {
+        oid a, b;
+        a.size = b.size = oid::sha256_size;
+        a.bytes[31] = 0xab;
+        check(a.hex().size() == 64 && a.hex().ends_with("ab") && a.hex(8) == "00000000" &&
+                  !(a == b) && oid{}.hex() == std::string(40, '0') && !(oid{} == b),
+              "sha256: an oid knows its size, and a SHA-256 one isn't a SHA-1 one");
+    }
+    check(is_empty_tree(k_empty_tree_sha1) && is_empty_tree(k_empty_tree_sha256) &&
+              empty_tree(true) == k_empty_tree_sha256 && empty_tree(false) == k_empty_tree_sha1,
+          "sha256: each format's empty tree");
+
+    const std::string dir = root + "/sha256";
+    const std::string g = "git -C '" + dir + "' ";
+    sh("git init -q --object-format=sha256 -b main '" + dir + "' && " + g +
+       "config user.name Tester && " + g + "config user.email t@example.com");
+    sh("printf 'a\\nb\\n' > '" + dir + "/f.txt' && " + g + "add -A && " + g + "commit -qm one");
+    sh("printf 'a\\nc\\n' > '" + dir + "/f.txt' && " + g + "commit -qam two && " + g +
+       "tag -a -m 'A tag' v1 && " + g + "branch -q side HEAD~1");
+    check(git_out(dir, {"rev-parse", "--show-object-format"}) == "sha256",
+          "sha256: git made a SHA-256 repository");
+    auto r = repo::open(dir);
+    if (!libgit2_sha256)
+    {
+        // A libgit2 without SHA-256 can't read it: say so, not libgit2's words.
+        check(!r && r.error().find("SHA-256") != std::string::npos && !repo_is_sha256(dir),
+              "sha256: without libgit2's SHA-256, a clear refusal");
+        return;
+    }
+    check(repo_is_sha256(dir) && !repo_is_sha256(root + "/parity-dialogs"),
+          "sha256: the repository's format, opened on its own");
+    check(r.has_value(), "sha256: the repository opens");
+    if (!r) return;
+    check(r->sha256(), "sha256: repo::sha256");
+    const std::string head = git_out(dir, {"rev-parse", "HEAD"});
+    check(head.size() == 64 && r->head_id() && r->head_id()->sha256() &&
+              r->head_id()->hex() == head,
+          "sha256: HEAD's whole id");
+    check(r->resolve("HEAD~1") &&
+              r->resolve("HEAD~1")->hex() == git_out(dir, {"rev-parse", "HEAD~1"}),
+          "sha256: rev-parse");
+    check(r->short_id(*r->head_id()) == git_out(dir, {"log", "-1", "--format=%h"}),
+          "sha256: the short id, as %h");
+
+    const ref_map refs = r->refs(), by_git = r->refs_by_git();
+    auto labelled = [&](const ref_map& m, const std::string& rev, const std::string& name)
+    {
+        auto it = m.find(*r->resolve(rev));
+        return it != m.end() &&
+               std::ranges::any_of(it->second, [&](const ref& x) { return x.full_name == name; });
+    };
+    check(labelled(refs, "HEAD", "refs/heads/main") && labelled(refs, "HEAD", "refs/tags/v1") &&
+              labelled(refs, "HEAD~1", "refs/heads/side"),
+          "sha256: refs label their commits");
+    check(labelled(by_git, "HEAD", "refs/heads/main") && labelled(by_git, "HEAD", "refs/tags/v1") &&
+              labelled(by_git, "HEAD~1", "refs/heads/side"),
+          "sha256: refs through git for-each-ref");
+
+    std::vector<std::string> walked;
+    auto walk = [&](walk_options o)
+    {
+        walked.clear();
+        return r->walk(o,
+                       [&](commit&& c)
+                       {
+                           walked.push_back(c.id.hex());
+                           return true;
+                       });
+    };
+    check(walk({}) && walked.size() == 2 && walked[0] == head &&
+              walked[1] == git_out(dir, {"rev-parse", "HEAD~1"}),
+          "sha256: the history");
+    check(walk({.paths = {"f.txt"}, .follow = true}) && walked.size() == 2 && walked[0] == head,
+          "sha256: a file's history, through git log");
+
+    std::vector<file_change> changed;
+    auto collect =
+        repo::change_steps{.listed = [&](const std::vector<file_change>& c) { changed = c; }};
+    check(r->changes(*r->head_id(), collect) && changed.size() == 1 && changed[0].path == "f.txt" &&
+              changed[0].status == 'M',
+          "sha256: a commit's changes");
+    changed.clear();
+    check(r->changes_between(empty_tree(true), head, collect) && changed.size() == 1 &&
+              changed[0].status == 'A',
+          "sha256: changes from the empty tree");
+
+    const auto blamed = parse_blame(git_out(dir, {"blame", "--porcelain", "--", "f.txt"}) + "\n");
+    check(blamed.size() == 2 && blamed[0].commit &&
+              blamed[0].commit->hash == git_out(dir, {"rev-parse", "HEAD~1"}) && blamed[1].commit &&
+              blamed[1].commit->hash == head,
+          "sha256: blame's 64-digit headers");
+}
 
 int main(int argc, char** argv)
 {
@@ -7379,6 +7482,7 @@ int main(int argc, char** argv)
     tortilla::test::run_log_page_tests(argv[1]);
     libgit2_parity_tests(argv[1]);
     libgit2_dialog_parity_tests(argv[1]);
+    sha256_repository_tests(argv[1]);
 
     std::printf("%s\n", failures ? "FAILED" : "all passed");
     return failures ? 1 : 0;

@@ -202,8 +202,15 @@ continues to work with the raw CMake commands. Set
 
 ### Linux
 
-You need CMake 3.25, a C++23 compiler, libgit2, and the development files
-for GTK 3, GTK 4 and/or Qt 6.
+You need CMake 3.25, a C and C++23 compiler, and the development files
+for GTK 3, GTK 4 and/or Qt 6. CMake downloads a pinned libgit2 release and
+links it in, built with its (experimental) SHA-256 object format, so Tortilla
+opens repositories made with `git init --object-format=sha256` as well as
+SHA-1 ones. No distribution's libgit2 has that format, and one built with it
+isn't ABI-compatible with one without, so an installed libgit2 isn't used.
+Configure with `-DTORTILLA_SHA256=OFF` to build against an installed libgit2
+instead (pkg-config); that build opens SHA-1 repositories only, and says so
+for a SHA-256 one.
 
 ```sh
 git clone --recursive https://github.com/TurkeyMan/tortilla.git

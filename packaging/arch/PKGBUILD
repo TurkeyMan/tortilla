@@ -16,7 +16,7 @@ pkgdesc="A fast, native git client, with every user interface and the file manag
 arch=(x86_64 aarch64)
 url='https://github.com/TurkeyMan/tortilla'
 license=(GPL-3.0-only MIT)
-depends=(libgit2 git git-lfs hicolor-icon-theme gcc-libs glibc)
+depends=(git git-lfs hicolor-icon-theme gcc-libs glibc)
 optdepends=('gtk4: the GTK 4 user interface'
             'qt6-base: the Qt 6 user interface'
             'gtk3: the GTK 3 user interface'
@@ -30,7 +30,7 @@ replaces=(tortilla-rapport tortilla-rapport-gtk3 tortilla-rapport-gtk4 tortilla-
           tortilla-nautilus tortilla-nemo tortilla-caja tortilla-thunar tortilla-dolphin
           tortilla-pcmanfm librapport librapport-dev librapport-gtk3 librapport-gtk4 librapport-qt6)
 conflicts=("${replaces[@]}")
-makedepends=(cmake ninja git libgit2 gtk3 gtk4 qt6-base
+makedepends=(cmake ninja git gtk3 gtk4 qt6-base
              libnautilus-extension nemo caja thunar kio wayland-protocols)
 
 _root=$(realpath "$startdir/../..")

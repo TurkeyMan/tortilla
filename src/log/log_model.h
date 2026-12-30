@@ -30,7 +30,7 @@ enum filter_field : unsigned
 {
     filter_messages = 0x01,
     filter_authors = 0x04,
-    filter_revs = 0x08,  // SHA-1
+    filter_revs = 0x08,  // the commit hash (SHA-1 or SHA-256)
     filter_subject = 0x40,
     filter_refname = 0x80,
     filter_emails = 0x100,
@@ -122,7 +122,7 @@ public:
     explicit log_model(rap::ui& ui);
     ~log_model() override;
 
-    static std::vector<rap::column> columns();
+    static std::vector<rap::column> columns(bool sha256 = false);
 
     // Starts (or restarts) loading; `done` runs on the UI thread when the
     // walk finishes or fails (empty string = success).

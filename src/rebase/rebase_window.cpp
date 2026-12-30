@@ -159,7 +159,7 @@ void rebase_window::build(const std::string& upstream)
                 },
                 splitter{
                     vertical,
-                    list{rebase_model::columns(), &model_}
+                    list{rebase_model::columns(repo_.sha256()), &model_}
                         .soft_selection()
                         .bind(list_)
                         .on_selection_changed([this] { selection_changed(); })
@@ -480,7 +480,7 @@ void rebase_window::selection_changed()
     revision_files_.set_source(
         {.what = changes_source::revision,
          .hash = c.id.hex(),
-         .parent = c.parents.empty() ? k_empty_tree : c.parents.front().hex()});
+         .parent = c.parents.empty() ? empty_tree(c.id.sha256()) : c.parents.front().hex()});
     // On the worker, as the log does: the file list, then its line counts.
     revision_files_.clear();
     const oid id = c.id;
@@ -862,7 +862,9 @@ rap::menu rebase_window::context_menu(std::optional<size_t> row)
     if (sel.size() == 1)
     {
         std::string hash = model_.rows()[sel.front()].commit.id.hex();
-        m.push_back(item(_("Copy SHA-1 to clipboard"), [this, hash] { ui_.set_clipboard(hash); }));
+        m.push_back(
+            item(hash.size() == 64 ? _("Copy SHA-256 to clipboard") : _("Copy SHA-1 to clipboard"),
+                 [this, hash] { ui_.set_clipboard(hash); }));
     }
     return m;
 }

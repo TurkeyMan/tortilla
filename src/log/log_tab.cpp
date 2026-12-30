@@ -862,7 +862,7 @@ void log_tab::show_commit(size_t row)
         spans.push_back({text.size(), text.size() + label.size(), {.bold = true}});
         text += label + value + "\n";
     };
-    line(_("SHA-1: "), c.id.hex());
+    line(c.id.sha256() ? _("SHA-256: ") : _("SHA-1: "), c.id.hex());
     line(_("Author: "), c.author + " <" + c.email + ">");
     line(_("Date: "), format_time(c.time, c.offset_minutes));
     if (c.committer != c.author || c.commit_time != c.time)
@@ -881,7 +881,8 @@ void log_tab::show_commit(size_t row)
     // the counting.
     changes_source source{.what = changes_source::revision,
                           .hash = c.id.hex(),
-                          .parent = c.parents.empty() ? k_empty_tree : c.parents.front().hex()};
+                          .parent = c.parents.empty() ? empty_tree(c.id.sha256())
+                                                      : c.parents.front().hex()};
     if (!c.parents.empty())
     {
         source.parent_title = source.parent.substr(0, 8);
@@ -1375,7 +1376,9 @@ std::string log_tab::filter_cue() const
         {filter_revs, T_("SHA-1")},      {filter_refname, T_("Refname")}};
     std::string cue;
     for (auto [bit, name] : fields)
-        if (filter_.fields & bit) cue += std::string(cue.empty() ? "" : ", ") + _(name);
+        if (filter_.fields & bit)
+            cue += std::string(cue.empty() ? "" : ", ") +
+                   (bit == filter_revs ? hash_name(repo_.sha256()) : std::string(_(name)));
     return "   " + rap::i18n::format(_("Filter by {0}"), cue);
 }
 
@@ -1396,7 +1399,7 @@ rap::menu log_tab::filter_menu()
         field(_("Messages"), filter_messages),
         field(_("Authors"), filter_authors),
         field(_("Emails"), filter_emails),
-        field(_("SHA-1"), filter_revs),
+        field(repo_.sha256() ? _("SHA-256") : _("SHA-1"), filter_revs),
         field(_("Refname"), filter_refname),
         rap::menu_item::separator(),
         {.label = _("Toggle filters"),
@@ -1625,12 +1628,12 @@ void log_tab::open_settings(settings_page page)
 // Header right-click: reset, then a check item per column [spec 1.4].
 rap::menu log_tab::header_menu()
 {
-    auto columns = log_model::columns();
+    auto columns = log_model::columns(repo_.sha256());
     rap::menu menu{{.label = _("Reset columns"),
                     .action =
                         [this]
                     {
-                        auto defaults = log_model::columns();
+                        auto defaults = log_model::columns(repo_.sha256());
                         std::vector<size_t> order(defaults.size());
                         std::iota(order.begin(), order.end(), size_t(0));
                         page_->commit_list->set_column_order(order);

@@ -4,6 +4,14 @@ What changed in each release of Tortilla. Versions follow
 [semantic versioning](https://semver.org); until 1.0, a minor version may
 change how things work.
 
+## Unreleased
+
+- Repositories made with `git init --object-format=sha256` open and work as
+  SHA-1 ones do: full 64-digit ids in the log, details, blame and copies, and
+  the hash column titled SHA-256. On Linux, Tortilla now links its own libgit2,
+  built with libgit2's experimental SHA-256 support, rather than the
+  distribution's. Windows opens SHA-1 repositories only, as before.
+
 ## 0.1.0
 
 The first release: a native git client for Windows and Linux that lives in

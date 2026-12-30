@@ -1,6 +1,7 @@
 #include "log_model.h"
 
 #include "git/git_install.h"
+#include "git/repo.h"
 #include "git/status.h"
 #include "i18n.h"
 #include "log/ref_labels.h"
@@ -56,7 +57,7 @@ log_model::~log_model()
     cancel();
 }
 
-std::vector<rap::column> log_model::columns()
+std::vector<rap::column> log_model::columns(bool sha256)
 {
     using namespace rap::literals;
     // Graph | Actions | Message | Author | Date, the rest hidden [GLLB:321-336]
@@ -66,7 +67,7 @@ std::vector<rap::column> log_model::columns()
     c[message] = {.title = _("Message"), .width = 200_px, .stretch = true, .painted = true};
     c[author] = {.title = _("Author"), .width = 18_ch};
     c[date] = {.title = _("Date"), .width = 19_ch};
-    c[hash] = {.title = _("SHA-1"), .width = 42_ch, .visible = false};
+    c[hash] = {.title = hash_name(sha256), .width = sha256 ? 66_ch : 42_ch, .visible = false};
     c[email] = {.title = _("Email"), .width = 24_ch, .visible = false};
     c[commit_name] = {.title = _("Commit Name"), .width = 18_ch, .visible = false};
     c[commit_email] = {.title = _("Commit Email"), .width = 24_ch, .visible = false};
@@ -1115,8 +1116,7 @@ std::vector<std::string> parse_commits_payload(const std::string& data)
         std::string line = data.substr(at, end - at);
         while (!line.empty() && std::isspace(static_cast<unsigned char>(line.back())))
             line.pop_back();
-        if (line.size() == 40 && line.find_first_not_of("0123456789abcdef") == std::string::npos)
-            out.push_back(line);
+        if (is_full_hex(line)) out.push_back(line);
         at = end + 1;
     }
     return out;

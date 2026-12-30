@@ -15,6 +15,8 @@ licences follow.
     Or **PCRE2** with vcpkg: BSD licence. <https://github.com/PCRE2Project/pcre2>
   - **zlib**: zlib licence. <https://zlib.net>
   - **http-parser**: MIT licence. <https://github.com/nodejs/http-parser>
+  The Linux build links it statically too, built with its SHA-256 object
+  format, with its bundled zlib, http-parser and regular expressions (PCRE).
 - **The GitHub mark** in the welcome window: Octicons' mark-github,
   © GitHub, Inc., MIT licence. <https://github.com/primer/octicons>
   Used as a link to Tortilla's repository, as GitHub's logo guidelines allow.

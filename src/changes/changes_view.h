@@ -27,9 +27,6 @@ namespace tortilla
 class settings_changes;
 class temp_dir;  // git/temp_files.h
 
-// git's empty tree: what a root commit is compared with.
-inline constexpr const char* k_empty_tree = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
-
 // Whose files the list shows: what its menu offers and what double-click
 // compares.
 struct changes_source

@@ -1,6 +1,7 @@
 #include "remotes.h"
 
 #include "git/command.h"
+#include "git/libgit2_oid.h"
 #include "git/repo.h"
 #include "util/strings.h"
 
@@ -62,7 +63,7 @@ std::optional<std::string> commit_of(git_repository* r, const std::string& rev)
     const int peeled = git_object_peel(&commit, obj, GIT_OBJECT_COMMIT);
     git_object_free(obj);
     if (peeled != 0) return std::nullopt;
-    char hex[GIT_OID_SHA1_HEXSIZE + 1];
+    char hex[GIT_OID_MAX_HEXSIZE + 1];
     git_oid_tostr(hex, sizeof hex, git_object_id(commit));
     git_object_free(commit);
     return std::string(hex);
@@ -253,7 +254,7 @@ git_result blob_bytes(const std::string& workdir, const std::string& hash)
     {
         git_oid id;
         git_blob* blob = nullptr;
-        if (git_oid_fromstr(&id, hash.c_str()) == 0 && git_blob_lookup(&blob, r.get(), &id) == 0)
+        if (parse_git_oid(&id, hash, r.get()) == 0 && git_blob_lookup(&blob, r.get(), &id) == 0)
         {
             git_result out{.exit_code = 0};
             out.output.assign(static_cast<const char*>(git_blob_rawcontent(blob)),
@@ -290,8 +291,8 @@ bool is_ancestor(const std::string& workdir, const std::string& ancestor, const 
         if (a && b)
         {
             git_oid x, y;
-            git_oid_fromstr(&x, a->c_str());
-            git_oid_fromstr(&y, b->c_str());
+            parse_git_oid(&x, *a, r.get());
+            parse_git_oid(&y, *b, r.get());
             return git_oid_equal(&x, &y) || git_graph_descendant_of(r.get(), &y, &x) == 1;
         }
     }

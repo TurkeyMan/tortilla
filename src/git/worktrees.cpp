@@ -29,7 +29,7 @@ std::string trimmed_path(std::string p)
 std::string hex_of(const git_oid* id)
 {
     if (!id) return {};
-    char buf[GIT_OID_HEXSZ + 1];
+    char buf[GIT_OID_MAX_HEXSIZE + 1];
     git_oid_tostr(buf, sizeof buf, id);
     return buf;
 }

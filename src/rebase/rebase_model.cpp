@@ -22,14 +22,14 @@ const char* action_name(rebase_action a)
     return "";
 }
 
-// REBASE | ID | SHA-1 | Message | Author | Date [spec 2.3]
-std::vector<rap::column> rebase_model::columns()
+// REBASE | ID | SHA-1 (or SHA-256) | Message | Author | Date [spec 2.3]
+std::vector<rap::column> rebase_model::columns(bool sha256)
 {
     using namespace rap::literals;
     std::vector<rap::column> c(column_count);
     c[action] = {.title = _("REBASE"), .width = 9_ch};
     c[id] = {.title = _("ID"), .width = 5_ch, .align = rap::align::end};
-    c[hash] = {.title = _("SHA-1"), .width = 42_ch};
+    c[hash] = {.title = hash_name(sha256), .width = sha256 ? 66_ch : 42_ch};
     c[message] = {.title = _("Message"), .stretch = true, .painted = true};
     c[author] = {.title = _("Author"), .width = 18_ch};
     c[date] = {.title = _("Date"), .width = 17_ch};

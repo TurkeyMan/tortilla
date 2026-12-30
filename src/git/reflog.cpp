@@ -26,7 +26,7 @@ int group_of(const std::string& ref)
 std::string hex_of(const git_oid* id)
 {
     if (!id || git_oid_is_zero(id)) return {};
-    char buf[GIT_OID_HEXSZ + 1];
+    char buf[GIT_OID_MAX_HEXSIZE + 1];
     git_oid_tostr(buf, sizeof buf, id);
     return buf;
 }

@@ -2,6 +2,7 @@
 
 #include "git/command.h"
 #include "git/diff_tool.h"
+#include "git/libgit2_oid.h"
 #include "git/merge_tool.h"
 #include "git/repo.h"
 #include "git/temp_files.h"
@@ -34,9 +35,6 @@ repo_ptr open_repo(const std::string& dir)
     if (git_repository_open_ext(&r, dir.empty() ? "." : dir.c_str(), 0, nullptr) != 0) r = nullptr;
     return repo_ptr(r, &git_repository_free);
 }
-
-// git's empty tree, which needn't be stored: no tree, to libgit2.
-constexpr std::string_view empty_tree = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 
 std::string hex(const git_oid& id)
 {
@@ -106,7 +104,7 @@ std::expected<std::string, std::string> checkout_bytes(git_repository* repo, con
     }
     git_oid oid;
     git_blob* blob = nullptr;
-    if (git_oid_fromstr(&oid, id.c_str()) != 0 || git_blob_lookup(&blob, repo, &oid) != 0)
+    if (parse_git_oid(&oid, id, repo) != 0 || git_blob_lookup(&blob, repo, &oid) != 0)
         return std::unexpected(git_error_last() ? git_error_last()->message : "");
     // Every filter applies as git's would: CRLF only to text, which the
     // filter decides itself (an explicit text attribute too).
@@ -195,7 +193,7 @@ std::optional<std::vector<file_diff>> diff_files(const std::string& dir,
     std::vector<std::unique_ptr<git_tree, decltype(&git_tree_free)>> trees;
     for (const std::string& rev : revisions)
     {
-        if (rev == empty_tree)
+        if (is_empty_tree(rev))  // no tree, to libgit2
         {
             trees.emplace_back(nullptr, &git_tree_free);
             continue;

@@ -868,7 +868,7 @@ menu log_tab::context_menu(std::optional<size_t> clicked)
     { return item(label, [this, sel, format] { copy_to_clipboard(sel, format); }); };
     copy.children = {copy_item(_("Full data"), copy_full),
                      copy_item(_("Full commit data without changed paths"), copy_full_no_paths),
-                     copy_item(_("SHA-1"), copy_hash),
+                     copy_item(repo_.sha256() ? _("SHA-256") : _("SHA-1"), copy_hash),
                      copy_item(_("Authors (full)"), copy_authors),
                      copy_item(_("Author names"), copy_author_names),
                      copy_item(_("Author email addresses"), copy_author_emails),

@@ -33,13 +33,13 @@ enum column : size_t
     column_count,
 };
 
-std::vector<rap::column> columns()
+std::vector<rap::column> columns(bool sha256)
 {
     using namespace rap::literals;
     std::vector<rap::column> c(column_count);
     c[path] = {.title = _("Path"), .width = 56_ch};
     c[branch] = {.title = _("Branch"), .width = 20_ch};
-    c[hash] = {.title = _("SHA-1"), .width = 42_ch};
+    c[hash] = {.title = hash_name(sha256), .width = sha256 ? 66_ch : 42_ch};
     c[status] = {.title = _("Status"), .width = 30_ch};
     return c;
 }
@@ -251,7 +251,7 @@ void worktree_window::build()
         ui_,
         dialog{rap::i18n::format(_("{0} - Worktrees - Tortilla"), shown_path(dir_)),
                {vbox{
-                   list{columns(), rows_.get()}
+                   list{columns(repo_is_sha256(dir_)), rows_.get()}
                        .bind(list_)
                        .on_selection_changed([this] { update_state(); })
                        .on_activate(
@@ -378,7 +378,8 @@ rap::menu worktree_window::context_menu()
     m.push_back(
         {.label = _("Copy _path"), .action = [this, w] { ui_.set_clipboard(shown_path(w.path)); }});
     if (!w.head.empty())
-        m.push_back({.label = _("Copy SHA-1"), .action = [this, w] { ui_.set_clipboard(w.head); }});
+        m.push_back({.label = w.head.size() == 64 ? _("Copy SHA-256") : _("Copy SHA-1"),
+                     .action = [this, w] { ui_.set_clipboard(w.head); }});
     return m;
 }
 

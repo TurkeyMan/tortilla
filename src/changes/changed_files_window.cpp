@@ -17,9 +17,7 @@ namespace
 // A full hash as 8 characters, as TortoiseGit shows them; a name as it is.
 std::string short_rev(const std::string& rev)
 {
-    const bool hex =
-        rev.size() == 40 && rev.find_first_not_of("0123456789abcdef") == std::string::npos;
-    return hex ? rev.substr(0, 8) : rev;
+    return is_full_hex(rev) ? rev.substr(0, 8) : rev;
 }
 
 }  // namespace

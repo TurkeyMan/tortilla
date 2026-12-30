@@ -1153,8 +1153,9 @@ int main(int argc, char** argv)
                 const tortilla::git_result r =
                     tortilla::run_git(repo->workdir(), log_args, tortilla::git_output::stdout_only);
                 const size_t nl = r.output.find('\n');
-                against = r.ok() && nl != std::string::npos ? r.output.substr(nl + 1, 40) : "";
-                if (against.size() != 40)
+                against = r.ok() && nl != std::string::npos ? r.output.substr(nl + 1) : "";
+                against = against.substr(0, against.find('\n'));
+                if (!tortilla::is_full_hex(against))
                 {
                     (*ui)->message(nullptr,
                                    {.icon = rap::message_spec::icon::error,

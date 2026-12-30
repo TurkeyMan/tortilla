@@ -44,30 +44,49 @@ add_subdirectory(rapport)
 # Package: tortilla-core (the app; links no toolkit).
 # The user-facing packages tortilla-gtk3 / tortilla-qt / ... depend on this and
 # on the matching librapport backend.
-# libgit2: pkg-config where there is one (distro packages; Debian's CMake
-# package drags in its private dependencies, e.g. Kerberos, as link
-# requirements), then libgit2's own CMake package (e.g. vcpkg), then a
-# pinned source archive for a plain Visual Studio build.
+# libgit2. With TORTILLA_SHA256 (the default except on Windows), always a
+# pinned source archive built with libgit2's experimental SHA-256 object
+# format and linked statically: no distribution package has it, and it isn't
+# ABI-compatible with one that doesn't. Otherwise: pkg-config where there is
+# one (distro packages; Debian's CMake package drags in its private
+# dependencies, e.g. Kerberos, as link requirements), then libgit2's own CMake
+# package (e.g. vcpkg), then the pinned source archive for a plain Visual
+# Studio build; those open SHA-1 repositories only.
+if(WIN32)
+    set(tortilla_sha256_default OFF)
+else()
+    set(tortilla_sha256_default ON)
+endif()
+option(TORTILLA_SHA256 "Build libgit2 from source with SHA-256 repository support (experimental in libgit2)"
+    ${tortilla_sha256_default})
 option(TORTILLA_FETCH_LIBGIT2 "Download and build libgit2 if no installed package is found" ON)
-find_package(PkgConfig QUIET)
-if(PKG_CONFIG_FOUND AND NOT WIN32)
-    pkg_check_modules(LIBGIT2 QUIET IMPORTED_TARGET libgit2)
-endif()
-if(NOT TARGET PkgConfig::LIBGIT2)
-    find_package(libgit2 CONFIG QUIET)
-endif()
-if(TARGET PkgConfig::LIBGIT2)
-    set(TORTILLA_LIBGIT2 PkgConfig::LIBGIT2)
-elseif(TARGET libgit2::libgit2package)
-    set(TORTILLA_LIBGIT2 libgit2::libgit2package)
-elseif(TORTILLA_FETCH_LIBGIT2)
+if(TORTILLA_SHA256)
     enable_language(C)
     include(cmake/FetchLibgit2.cmake)
-    tortilla_fetch_libgit2()
+    tortilla_fetch_libgit2(SHA256)
     set(TORTILLA_LIBGIT2 libgit2::libgit2package)
 else()
-    message(FATAL_ERROR "libgit2 not found: install the pkg-config libgit2 package, provide a CMake config package (e.g. vcpkg or libgit2_DIR), or enable TORTILLA_FETCH_LIBGIT2 to download and build it")
+    find_package(PkgConfig QUIET)
+    if(PKG_CONFIG_FOUND AND NOT WIN32)
+        pkg_check_modules(LIBGIT2 QUIET IMPORTED_TARGET libgit2)
+    endif()
+    if(NOT TARGET PkgConfig::LIBGIT2)
+        find_package(libgit2 CONFIG QUIET)
+    endif()
+    if(TARGET PkgConfig::LIBGIT2)
+        set(TORTILLA_LIBGIT2 PkgConfig::LIBGIT2)
+    elseif(TARGET libgit2::libgit2package)
+        set(TORTILLA_LIBGIT2 libgit2::libgit2package)
+    elseif(TORTILLA_FETCH_LIBGIT2)
+        enable_language(C)
+        include(cmake/FetchLibgit2.cmake)
+        tortilla_fetch_libgit2()
+        set(TORTILLA_LIBGIT2 libgit2::libgit2package)
+    else()
+        message(FATAL_ERROR "libgit2 not found: install the pkg-config libgit2 package, provide a CMake config package (e.g. vcpkg or libgit2_DIR), or enable TORTILLA_FETCH_LIBGIT2 to download and build it")
+    endif()
 endif()
+message(STATUS "libgit2: SHA-256 repositories ${TORTILLA_SHA256}")
 
 add_library(tortilla_git STATIC
     src/git/repo.cpp

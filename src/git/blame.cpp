@@ -1,6 +1,7 @@
 #include "blame.h"
 
 #include "git/quoted_path.h"
+#include "git/repo.h"
 
 #include <cstdlib>
 #include <unordered_map>
@@ -53,8 +54,8 @@ std::vector<blame_line> parse_blame(std::string_view porcelain)
         const std::string_view key = line.substr(0, space);
         const std::string_view value =
             space == std::string_view::npos ? std::string_view() : line.substr(space + 1);
-        // A header: forty hex digits, then the line numbers.
-        if (key.size() == 40 && key.find_first_not_of("0123456789abcdef") == std::string_view::npos)
+        // A header: a whole hash (40 or 64 hex digits), then the line numbers.
+        if (is_full_hex(key))
         {
             auto& c = commits[std::string(key)];
             if (!c)

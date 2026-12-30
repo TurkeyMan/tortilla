@@ -63,7 +63,18 @@ std::vector<patch_entry> parsed_entries(std::string_view patch)
     (void)init;
     std::vector<patch_entry> out;
     git_diff* raw = nullptr;
-    if (patch.empty() || git_diff_from_buffer(&raw, patch.data(), patch.size()) != 0) return out;
+    if (patch.empty()) return out;
+#ifdef GIT_EXPERIMENTAL_SHA256
+    // Its index lines may name SHA-1 or SHA-256 blobs: whichever reads.
+    git_diff_parse_options opts = GIT_DIFF_PARSE_OPTIONS_INIT;
+    if (git_diff_from_buffer(&raw, patch.data(), patch.size(), &opts) != 0)
+    {
+        opts.oid_type = GIT_OID_SHA256;
+        if (git_diff_from_buffer(&raw, patch.data(), patch.size(), &opts) != 0) return out;
+    }
+#else
+    if (git_diff_from_buffer(&raw, patch.data(), patch.size()) != 0) return out;
+#endif
     std::unique_ptr<git_diff, decltype(&git_diff_free)> diff(raw, git_diff_free);
     for (size_t i = 0, n = git_diff_num_deltas(diff.get()); i < n; ++i)
     {

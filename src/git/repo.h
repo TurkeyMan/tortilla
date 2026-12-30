@@ -22,13 +22,42 @@ struct git_config;
 namespace tortilla
 {
 
+// A SHA-1 (20 bytes) or SHA-256 (32 bytes) object id, as the repository's
+// extensions.objectFormat says.
 struct oid
 {
-    std::array<uint8_t, 20> bytes{};
+    static constexpr uint8_t sha1_size = 20, sha256_size = 32;
+
+    std::array<uint8_t, sha256_size> bytes{};
+    uint8_t size = sha1_size;
 
     bool operator==(const oid&) const = default;
-    std::string hex(size_t length = 40) const;
+    bool sha256() const { return size == sha256_size; }
+    size_t hex_size() const { return size_t(size) * 2; }
+    // The whole id, or its first `length` hex digits.
+    std::string hex(size_t length = std::string::npos) const;
 };
+
+// A whole object id written out: 40 (SHA-1) or 64 (SHA-256) lowercase hex digits.
+inline bool is_full_hex(std::string_view s)
+{
+    return (s.size() == 40 || s.size() == 64) &&
+           s.find_first_not_of("0123456789abcdef") == std::string_view::npos;
+}
+
+// git's empty tree, which needn't be stored: what a root commit is compared
+// with. Each object format has its own.
+inline constexpr std::string_view k_empty_tree_sha1 = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+inline constexpr std::string_view k_empty_tree_sha256 =
+    "6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321";
+inline std::string empty_tree(bool sha256)
+{
+    return std::string(sha256 ? k_empty_tree_sha256 : k_empty_tree_sha1);
+}
+inline bool is_empty_tree(std::string_view rev)
+{
+    return rev == k_empty_tree_sha1 || rev == k_empty_tree_sha256;
+}
 
 struct oid_hash
 {
@@ -165,6 +194,13 @@ struct walk_options
     std::optional<oid> unmerged_into;
 };
 
+// The object id format's name, as columns, menus and details show it.
+std::string hash_name(bool sha256);
+
+// Whether the repository at (or above) `path` names its objects by SHA-256
+// (extensions.objectFormat). False when it can't be opened.
+bool repo_is_sha256(const std::string& path);
+
 class repo
 {
 public:
@@ -174,6 +210,9 @@ public:
     repo(repo&&) noexcept;
     repo& operator=(repo&&) noexcept;
     ~repo();
+
+    // Its objects are named by SHA-256 rather than SHA-1.
+    bool sha256() const;
 
     std::string workdir() const;
     std::string git_dir() const;    // the .git directory

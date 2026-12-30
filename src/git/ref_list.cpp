@@ -1,6 +1,7 @@
 #include "ref_list.h"
 
 #include "git/command.h"
+#include "git/libgit2_oid.h"
 #include "git/repo.h"
 #include "util/search_query.h"
 #include "util/strings.h"
@@ -101,12 +102,7 @@ std::optional<std::string> refs_in_process(const std::string& workdir, merged_fi
     std::string out;
     for (const repo::listed_ref& l : *refs)
     {
-        const git_oid id = [&]
-        {
-            git_oid g;
-            std::memcpy(g.id, l.target.bytes.data(), l.target.bytes.size());
-            return g;
-        }();
+        const git_oid id = to_git(l.target);
         size_t size = 0;
         git_object_t type = GIT_OBJECT_INVALID;
         if (git_odb_read_header(&size, &type, odb, &id) != 0) return std::nullopt;
@@ -141,9 +137,7 @@ std::optional<std::string> refs_in_process(const std::string& workdir, merged_fi
             {
                 if (git_object_type(peeled) == GIT_OBJECT_COMMIT)
                 {
-                    oid o;
-                    std::memcpy(o.bytes.data(), git_object_id(peeled)->id, o.bytes.size());
-                    commit = o;
+                    commit = to_oid(git_object_id(peeled));
                 }
                 git_object_free(peeled);
             }

@@ -18,6 +18,11 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
+#: src/blame/blame_window.cpp:506 src/log/worktree_window.cpp:381
+#: src/ui/repo_browser.cpp:521
+msgid "Copy SHA-256"
+msgstr ""
+
 #: src/branch/browse_refs.cpp:49
 msgid "Branch Name"
 msgstr ""
@@ -1416,6 +1421,16 @@ msgstr ""
 msgid "Could not write {0}: {1}"
 msgstr ""
 
+#: src/git/repo.cpp:231 src/log/log_actions.cpp:871 src/log/log_tab.cpp:1402
+msgid "SHA-256"
+msgstr ""
+
+#: src/git/repo.cpp:257
+msgid ""
+"This repository names its objects by SHA-256, which this build of Tortilla "
+"can't read: it needs libgit2 built with SHA-256 support."
+msgstr ""
+
 #: src/git/ssh_client.cpp:128
 msgid "WSL ssh (experimental)"
 msgstr ""
@@ -1843,6 +1858,10 @@ msgstr ""
 
 #: src/log/log_model.cpp:140
 msgid "Commit Date"
+msgstr ""
+
+#: src/log/log_tab.cpp:865
+msgid "SHA-256: "
 msgstr ""
 
 #: src/log/log_window.cpp:145
@@ -2416,6 +2435,10 @@ msgstr ""
 
 #: src/rebase/rebase_window.cpp:734
 msgid "E_dit unselected"
+msgstr ""
+
+#: src/rebase/rebase_window.cpp:866
+msgid "Copy SHA-256 to clipboard"
 msgstr ""
 
 #: src/remote/clone_dialog.cpp:75

@@ -115,6 +115,9 @@ auto ui = dialog{"Rebase", {
 ## Git app
 
 - libgit2 in-process for the revision walk (no subprocess parse on the hot path).
+- SHA-1 and SHA-256 repositories: `oid` holds either; on Linux libgit2 is
+  built from source with its experimental SHA-256 and linked statically
+  (`TORTILLA_SHA256`), every git_oid conversion in git/libgit2_oid.h.
 - Flat in-memory commit vector; graph lanes computed once per load.
 - Lane algorithm: qgit's lanes.cpp (GPL), which TortoiseGit also uses.
 - Shell out to `git` for actions (rebase, cherry-pick, reset, revert, ...),

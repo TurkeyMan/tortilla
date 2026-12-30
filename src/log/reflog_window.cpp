@@ -39,7 +39,7 @@ enum column : size_t
     column_count,
 };
 
-std::vector<rap::column> columns()
+std::vector<rap::column> columns(bool sha256)
 {
     using namespace rap::literals;
     std::vector<rap::column> c(column_count);
@@ -47,7 +47,7 @@ std::vector<rap::column> columns()
     c[action] = {.title = _("Action"), .width = 16_ch};
     c[message] = {.title = _("Message"), .width = 60_ch};
     c[date] = {.title = _("Date"), .width = 23_ch};
-    c[hash] = {.title = _("SHA-1"), .width = 42_ch};
+    c[hash] = {.title = hash_name(sha256), .width = sha256 ? 66_ch : 42_ch};
     return c;
 }
 
@@ -137,7 +137,7 @@ void reflog_window::build()
                            .width(40_ch),
                        spacer{},
                    },
-                   list{columns(), rows_.get()}
+                   list{columns(repo_is_sha256(workdir_)), rows_.get()}
                        .bind(list_)
                        .selection(rap::selection_mode::multi)
                        .on_selection_changed([this] { update_info(); })
@@ -344,10 +344,10 @@ rap::menu reflog_window::context_menu()
                     (e.action.empty() ? e.message : e.action + ": " + e.message);
     }
     m.push_back({.label = _("Copy to clipboard"),
-                 .children = {
-                     {.label = _("SHA-1"), .action = [this, hashes] { ui_.set_clipboard(hashes); }},
-                     {.label = _("Messages"),
-                      .action = [this, messages] { ui_.set_clipboard(messages); }}}});
+                 .children = {{.label = hash_name(hashes.substr(0, hashes.find('\n')).size() == 64),
+                               .action = [this, hashes] { ui_.set_clipboard(hashes); }},
+                              {.label = _("Messages"),
+                               .action = [this, messages] { ui_.set_clipboard(messages); }}}});
     return m;
 }
 

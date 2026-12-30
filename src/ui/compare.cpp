@@ -2,6 +2,7 @@
 
 #include "git/diff_sides.h"
 #include "git/diff_tool.h"
+#include "git/repo.h"
 #include "i18n.h"
 #include "ui/busy_pointer.h"
 #include "ui/diff_window.h"
@@ -242,8 +243,10 @@ compare_revisions(rap::ui& ui, rap::window* parent, const std::string& dir,
     auto name = [](const std::string& rev)
     {
         // Full hashes as TortoiseGit shows them: 8 characters.
-        const bool hex = rev.size() >= 40 && rev.find_first_not_of("0123456789abcdef") >= 40;
-        return hex ? rev.substr(0, 8) + rev.substr(40) : rev;
+        const size_t digits = std::min(rev.find_first_not_of("0123456789abcdef"), rev.size());
+        return tortilla::is_full_hex(std::string_view(rev).substr(0, digits))
+                   ? rev.substr(0, 8) + rev.substr(digits)
+                   : rev;
     };
     const std::string base_rev = name(revisions.front());
     const std::string mine_rev =

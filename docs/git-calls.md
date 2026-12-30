@@ -48,8 +48,8 @@ in-process diff tool work. git's view of a folder's owner (safe.directory)
 and the committer identity check before a rebase stay git's own.
 
 Every in-process read falls back to git when libgit2 can't open the
-repository (an extension it refuses: reftable, sha256) or doesn't know the
-syntax. Reads that depend on config fall back when a config uses includeIf
+repository (an extension it refuses: reftable; sha256 in a build without
+`TORTILLA_SHA256`, which says so instead) or doesn't know the syntax. Reads that depend on config fall back when a config uses includeIf
 hasconfig:, which libgit2 skips (so what it sets would read as unset), all
 through one check (`config_snapshot` in git/repo.h): config values,
 upstreams (the log's labels, the branch hint, the sync's fast-forwards,

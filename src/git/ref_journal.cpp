@@ -1,5 +1,6 @@
 #include "ref_journal.h"
 
+#include "git/libgit2_oid.h"
 #include "i18n.h"
 
 #include <git2.h>
@@ -60,9 +61,7 @@ std::optional<oid> ref_target(const repo& repository, const std::string& full_na
     git_oid id;
     if (git_reference_name_to_id(&id, repository.raw(), full_name.c_str()) != 0)
         return std::nullopt;
-    oid out;
-    std::memcpy(out.bytes.data(), id.id, out.bytes.size());
-    return out;
+    return to_oid(&id);
 }
 
 std::optional<std::string> why_stale(const repo& repository, const history_edit& e)

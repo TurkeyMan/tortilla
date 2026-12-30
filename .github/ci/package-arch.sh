@@ -7,7 +7,7 @@ set -eu
 # few tries: a mirror (Arch Linux ARM's especially) can lag its database.
 for try in 1 2 3; do
   if pacman -Syu --noconfirm --needed base-devel git git-lfs hicolor-icon-theme cmake ninja \
-       libgit2 gtk3 gtk4 qt6-base libnautilus-extension nemo caja thunar kio wayland-protocols; then
+       gtk3 gtk4 qt6-base libnautilus-extension nemo caja thunar kio wayland-protocols; then
     break
   fi
   [ "$try" -lt 3 ] || exit 1

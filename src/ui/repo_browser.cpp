@@ -518,7 +518,8 @@ rap::menu repo_browser::list_menu()
         }
         separator(m);
         m.push_back(item(_("Copy _path"), [this, path] { ui_.set_clipboard(path); }));
-        m.push_back(item(_("Copy SHA-1"), [this, id = e.id.hex()] { ui_.set_clipboard(id); }));
+        m.push_back(item(e.id.sha256() ? _("Copy SHA-256") : _("Copy SHA-1"),
+                         [this, id = e.id.hex()] { ui_.set_clipboard(id); }));
         return m;
     }
     std::vector<std::string> paths;

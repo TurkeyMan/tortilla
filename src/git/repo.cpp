@@ -1,6 +1,7 @@
 #include "repo.h"
 
 #include "command.h"
+#include "i18n.h"
 #include "libgit2_oid.h"
 #include "remotes.h"
 #include "worktrees.h"
@@ -158,10 +159,11 @@ void simplify_walk(std::vector<commit>& all, const std::vector<oid>& full,
 
 std::string oid::hex(size_t length) const
 {
-    git_oid o = to_git(*this);
-    char buf[GIT_OID_MAX_HEXSIZE + 1];
-    git_oid_tostr(buf, sizeof buf, &o);
-    return std::string(buf, std::min(length, std::strlen(buf)));
+    static constexpr char digits[] = "0123456789abcdef";
+    std::string out(std::min(length, hex_size()), '\0');
+    for (size_t i = 0; i < out.size(); ++i)
+        out[i] = digits[(bytes[i / 2] >> (i % 2 ? 0 : 4)) & 0xf];
+    return out;
 }
 
 std::string last_git_error()
@@ -224,13 +226,44 @@ std::string commit_body(std::string_view message)
     return std::string(rest);
 }
 
+std::string hash_name(bool sha256)
+{
+    return sha256 ? _("SHA-256") : _("SHA-1");
+}
+
+bool repo_is_sha256(const std::string& path)
+{
+    init_libgit2();
+    git_repository* r = nullptr;
+    if (git_repository_open_ext(&r, path.empty() ? "." : path.c_str(), 0, nullptr) != 0)
+        return false;
+    const bool out = repo_sha256(r);
+    git_repository_free(r);
+    return out;
+}
+
 std::expected<repo, std::string> repo::open(const std::string& path)
 {
     init_libgit2();
     git_repository* r = nullptr;
     if (git_repository_open_ext(&r, path.c_str(), 0, nullptr) != 0)
-        return std::unexpected(last_git_error());
+    {
+        std::string error = last_git_error();
+        // A libgit2 without SHA-256 refuses such a repository as an unknown
+        // extension; git itself says what it is.
+        if (!libgit2_sha256 &&
+            run_git(path, {"rev-parse", "--show-object-format"}, git_output::stdout_only)
+                .output.starts_with("sha256"))
+            error = _("This repository names its objects by SHA-256, which this build of "
+                      "Tortilla can't read: it needs libgit2 built with SHA-256 support.");
+        return std::unexpected(error);
+    }
     return repo(r);
+}
+
+bool repo::sha256() const
+{
+    return repo_sha256(repo_);
 }
 
 repo::repo(repo&& o) noexcept
@@ -360,8 +393,7 @@ bool git_labels(const repo& r, ref_map& out, remote_head_map& remote_heads)
         // Annotated tags label the commit underneath.
         const std::string_view commit = type == "tag" ? f[2] : f[0];
         git_oid id;
-        const bool shown = (type == "tag" || type == "commit") &&
-                           git_oid_fromstrn(&id, commit.data(), commit.size()) == 0;
+        const bool shown = (type == "tag" || type == "commit") && parse_git_oid(&id, commit) == 0;
         add_label(out, remote_heads, f[3], f[7], shown ? &id : nullptr, type == "tag", f[4],
                   f[5] == "*", f[6]);
     }
@@ -758,7 +790,9 @@ std::expected<void, std::string> repo::walk(const walk_options& opts,
                     if (std::fgets(line, sizeof line, f))
                     {
                         git_oid head;
-                        if (git_oid_fromstrn(&head, line, GIT_OID_SHA1_HEXSIZE) == 0) push(&head);
+                        const std::string_view hex(
+                            line, std::min(std::strlen(line), repo_hex_size(repo_)));
+                        if (parse_git_oid(&head, hex, repo_) == 0) push(&head);
                     }
                     std::fclose(f);
                 }
@@ -839,11 +873,11 @@ std::expected<void, std::string> repo::walk(const walk_options& opts,
             std::string_view line(r.output.data() + at, end - at);
             at = end + 1;
             std::vector<oid> ids;
-            for (size_t p = 0; p + GIT_OID_SHA1_HEXSIZE <= line.size();
-                 p += GIT_OID_SHA1_HEXSIZE + 1)
+            const size_t hex_size = repo_hex_size(repo_);
+            for (size_t p = 0; p + hex_size <= line.size(); p += hex_size + 1)
             {
                 git_oid o;
-                if (git_oid_fromstrn(&o, line.data() + p, GIT_OID_SHA1_HEXSIZE) != 0) break;
+                if (parse_git_oid(&o, line.substr(p, hex_size), repo_) != 0) break;
                 ids.push_back(to_oid(&o));
             }
             if (!ids.empty()) lines.push_back(std::move(ids));
@@ -1032,7 +1066,7 @@ std::expected<void, std::string> repo::changes_between(const std::string& from,
 {
     auto tree_of = [this](const std::string& rev, owned_tree& out) -> bool
     {
-        if (rev == "4b825dc642cb6eb9a060e54bf8d69288fbee4904") return true;  // stays null: empty
+        if (is_empty_tree(rev)) return true;  // stays null: empty
         owned_object obj;
         if (git_revparse_single(&obj.p, repo_, rev.c_str()) != 0) return false;
         return git_object_peel(reinterpret_cast<git_object**>(&out.p), obj.p, GIT_OBJECT_TREE) == 0;

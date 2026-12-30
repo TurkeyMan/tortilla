@@ -43,7 +43,7 @@ public:
         column_count
     };
 
-    static std::vector<rap::column> columns();
+    static std::vector<rap::column> columns(bool sha256 = false);
 
     void set(std::vector<rebase_row> rows, ref_map refs);
     // The branch and tag labels, when they arrive after the rows.

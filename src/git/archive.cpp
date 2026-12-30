@@ -1,5 +1,6 @@
 #include "archive.h"
 
+#include "git/repo.h"
 #include "i18n.h"
 #include "util/entry_path.h"
 
@@ -39,11 +40,7 @@ std::string export_name(const std::string& workdir, const std::string& rev)
             r = r.substr(std::string_view(prefix).size());
             break;
         }
-    const bool hash =
-        r.size() == 40 &&
-        std::ranges::all_of(r, [](char c)
-                            { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); });
-    if (hash) r.resize(8);
+    if (is_full_hex(r)) r.resize(8);
     // A branch's folders, and what a file name can't hold.
     for (char& c : r)
         if (c == '/' || c == '\\' || c == ':' || c == '*' || c == '?' || c == '"' || c == '<' ||
